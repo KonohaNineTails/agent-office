@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { clean, describeTool, newAgent } from './collector.mjs';
+import { makeCopy } from './copy.mjs';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const NOTE = 'The user is speaking to you from the meeting room of Agent Office, a small chat window. Answer in plain words and keep it short.';
@@ -18,6 +19,8 @@ export const MODES = {
 };
 const STARTED = ' The user started you from the office and may be away. If you need a decision from them, stop and ask it in your last message. Finish with a short report of what you did and what is left.';
 export const TYPES = { coding: 'coding', review: 'review', research: 'research', ops: 'ops', meeting: 'research' }; // task type -> room
+const copyNote = c => c?.dir ? ` You work in your own copy of the project: ${c.dir}, on branch ${c.branch}. Do not change anything in the original folder, ${c.from}.${c.cloned.length ? ` These installed dependencies were cloned into it, so use them: ${c.cloned.join(', ')}.` : ''}${c.skipped.length ? ` These could not be cloned: ${c.skipped.join(', ')}.` : ''} The local .env files are deliberately left out; an empty .env stands in for the main one. If something needs one, say so; do not copy or read the original.` : '';
+const modeArgs = (mode, extra) => [...MODES[mode].slice(0, -1), MODES[mode].at(-1) + extra]; // the last argument is the system note
 const MODELS = ['', 'opus', 'sonnet', 'haiku'];
 export class ChatError extends Error {}
 
@@ -76,13 +79,23 @@ export class Chats {
     if (!p.trusted && trust !== true) throw new ChatError('Tick the box to confirm you trust this folder.');
     if (copy && !p.git) throw new ChatError('That folder is not a git repository, so it cannot have its own copy.');
     const id = randomUUID(), first = clean(text.split('\n').find(l => l.trim()), 70).replace(/^\/?\S*https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)\S*/, '$1 PR $2').replace(/https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)\S*/, '$1 PR $2');
-    const args = ['--session-id', id, `--name=${first}`, ...(model ? ['--model', model] : []),
-      ...(copy ? ['--worktree', 'office-' + id.slice(0, 8), '--settings', '{"worktree":{"baseRef":"head"}}'] : []), ...MODES[mode].slice(0, -1), MODES[mode].at(-1) + STARTED];
+    const args = ['--session-id', id, `--name=${first}`, ...(model ? ['--model', model] : [])
+    ];
     const a = newAgent(id, '', 'session'); Object.assign(a, { cwd: p.path, title: first, named: true, branch: p.branch ?? '', model, firstAt: Date.now(), lastAt: Date.now(), mtime: Date.now() });
-    const run = { partial: '', step: copy ? 'Making its own copy of the project' : 'Starting', stderr: '', stopped: false };
+    const run = { partial: '', step: 'Starting', stderr: '', stopped: false };
     this.running.set(id, run); this.collector.agents.set(id, a); this.collector.starting.add(id);
     this.chats.set(id, { messages: [{ who: 'you', text: clean(text, 20000), t: Date.now(), mode, copy: false }], forks: [], dept: TYPES[type], project: p.path }); this.found = null; this.hide();
-    this.launch(id, id, args, p.path, text, run); return id;
+    const go = (cwd, c) => this.launch(id, id, [...args, ...modeArgs(mode, STARTED + copyNote(c))], cwd, text, run);
+    if (!copy) { go(p.path); return id; }
+    this.save(); this.changed(id); run.job = {};
+    makeCopy(p.path, 'office-' + id.slice(0, 8), run.job, s => { run.step = s; this.changed(id); }).then(c => {
+      this.chats.get(id).copy = { ...c, from: p.path }; a.cwd = c.dir; a.branch = c.branch; run.job = null; go(c.dir, this.chats.get(id).copy);
+    }).catch(e => {
+      clearTimeout(run.timer); this.running.delete(id); const chat = this.chats.get(id);
+      chat.messages.push(run.stopped ? { who: 'note', text: 'You stopped it before it started.', t: Date.now() } : { who: 'error', text: clean('Could not make its copy: ' + e.message, 600), t: Date.now() });
+      chat.unread = true; this.hide(); this.save(); this.changed(id);
+    });
+    return id;
   }
   save() {
     try {
@@ -115,7 +128,7 @@ export class Chats {
       if (mode === 'work' && live.has(id)) throw new ChatError('This session is open in a terminal. Give it work there, or close it first.');
       this.chats.set(id, chat); chat.messages.push({ who: 'you', text: clean(text, 20000), t: Date.now(), mode, copy: fork || target !== id }); chat.unread = false; this.hide();
     } catch (e) { this.running.delete(id); throw e; }
-    this.launch(id, target, ['--resume', target, ...(fork ? ['--fork-session'] : []), ...MODES[mode]], a.cwd, prompt ?? text, run);
+    this.launch(id, target, ['--resume', target, ...(fork ? ['--fork-session'] : []), ...modeArgs(mode, copyNote(this.chats.get(id).copy))], a.cwd, prompt ?? text, run);
     return { done: run.done };
   }
 
@@ -158,8 +171,9 @@ export class Chats {
   }
 
   stop(id) {
-    const r = this.running.get(id); if (!r?.child) return;
-    r.stopped = true; r.child.kill('SIGINT'); r.kill = setTimeout(() => r.child.kill('SIGTERM'), 4000);
+    const r = this.running.get(id); if (!r) return;
+    if (r.job) { r.stopped = r.job.stopped = true; r.job.child?.kill(); return; }
+    if (!r.child) return; r.stopped = true; r.child.kill('SIGINT'); r.kill = setTimeout(() => r.child.kill('SIGTERM'), 4000);
   }
   stopAll() { for (const r of this.running.values()) r.child?.kill('SIGTERM'); }
 }

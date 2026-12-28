@@ -397,7 +397,7 @@ async function openHire() {
     f.append(h, radios, field('Task', F.text, 'h-text'), el('div', 'cols', field('Project', F.project, 'h-project'), field('What it may do', F.mode, 'h-mode'), field('Model', F.model, 'h-model')), F.copyRow, F.trustRow, F.note, F.err, el('div', 'crow end', cancel, F.go)); d.append(f);
     const hint = () => {
       const p = F.list?.find(x => x.path === F.project.value), work = F.mode.value === 'work'; F.copyRow.hidden = !work || !p?.git; F.trustRow.hidden = !p || p.trusted; const copy = !F.copyRow.hidden && F.copy.checked;
-      F.note.textContent = !p ? '' : copy ? `It starts from the last commit on ${p.branch}, on its own branch. Changes you have not committed, and ignored files such as local config, are not in the copy.`
+      F.note.textContent = !p ? '' : copy ? `It starts from the last commit on ${p.branch}, on its own branch. It gets a clone of your installed packages (.venv, node_modules), which can take half a minute. Uncommitted changes and local .env files are not in it.`
         : work ? `It can run commands and change files in ${p.name}${p.branch ? `, on ${p.branch}` : ''}. Auto mode checks each step.` + (p.open ? ` ${p.open === 1 ? 'Another session is' : p.open + ' other sessions are'} open in this folder.` : '')
         : F.mode.value === 'research' ? 'It can read files in the project and search the web, but not change anything.' : 'It can read files in the project but not change anything.';
       F.note.classList.toggle('warn', work && !copy && !!p?.open);

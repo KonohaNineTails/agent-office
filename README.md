@@ -51,8 +51,11 @@ When it finishes it waits at its desk ("your turn") until you reply or choose **
 - The project list has every folder you have used with Claude Code, plus git projects in the same parent folders.
   The first time you use a folder Claude Code has not been trusted in, you are asked to confirm.
 - Nicknames: put `{"complianceai": "Anchor"}` in `~/.agent-office/names.json` (folder name, then the name to show).
-- **Its own copy** makes a git worktree in `<project>/.claude/worktrees/office-…` on its own branch, from your last commit.
-  It stays there until you remove it: `git worktree list`, then `git worktree remove --force <path>`.
+- **Its own copy** makes a git worktree in `<project>/.claude/worktrees/office-…` on its own branch, from your last commit,
+  and clones `node_modules`, `.venv` and `venv` into it. The clones share disk space with the originals until something changes,
+  and installing a package in a copy does not touch your main folder. Local `.env` files are left out on purpose, and an
+  empty `.env` stops tools from finding the one in your main folder, so agents do not get your database logins that way.
+  A copy stays until you remove it: `git worktree list`, then `git worktree remove --force <path>`.
 - Up to six agents can run from the office at once. Stopping the office stops them; their work so far is kept.
 
 ## Where the data comes from

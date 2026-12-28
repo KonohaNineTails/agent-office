@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { Chats, childEnv } from './chat.mjs';
 import { Meeting } from './meeting.mjs';
+import { execFileSync } from 'node:child_process';
 
 const ID = '11111111-1111-4111-8111-111111111111', FORK = '22222222-2222-4222-8222-222222222222';
 function setup({ live = [], behave = 'ok' } = {}) {
@@ -80,4 +81,19 @@ test('group meeting: all at once, private question, work needs one agent, limits
 test('group meeting: stop ends the whole round, and a failure does not', async () => {
   const s = room({ behave: 'hang' }); s.m.join([ID, s.B]); s.m.say({ text: 'Hi' }); await new Promise(r => setTimeout(r, 150)); s.m.stop(); await s.m.round; assert.equal(s.m.busy, false); assert.equal(s.chats.view(s.B).messages.length, 0);
   const c = room({ behave: 'crash' }); c.m.join([ID, c.B]); c.m.say({ text: 'Hi' }); await c.m.round; assert.deepEqual(c.m.view().messages.filter(x => x.who === 'error').map(x => x.from), [ID, c.B]); assert.equal(c.m.now.seen[ID], 0);
+});
+
+test('own copy: clones packages on a new branch, keeps the original apart, leaves .env out', async () => {
+  const s = setup(), root = fs.realpathSync(s.dir) + '/proj', git = (...a) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t); };
+  put('packages/db/index.js', 'x'); put('.gitignore', 'node_modules\n.venv\n.env\n'); git('init', '-q'); git('add', '.'); git('commit', '-qm', 'a');
+  put('.env', 'SECRET=1'); put('node_modules/a/i.js', '1'); put('packages/db/node_modules/b/i.js', '1'); fs.symlinkSync('../packages/db', path.join(root, 'node_modules/db')); put('.venv/bin/pytest', `#!${root}/.venv/bin/python\n`);
+  fs.writeFileSync(path.join(s.dir, 'trust'), JSON.stringify({ projects: { [root]: { hasTrustDialogAccepted: true } } }));
+  const id = s.chats.create({ type: 'coding', project: root, text: 'go', mode: 'work', copy: true }); await s.idle();
+  const c = s.chats.chats.get(id).copy, at = f => path.join(c.dir, f); assert.deepEqual([...c.cloned].sort(), ['.venv', 'node_modules', 'packages/db/node_modules']); assert.equal(c.dir, `${root}/.claude/worktrees/office-${id.slice(0, 8)}`);
+  assert.equal(fs.readFileSync(at('.env'), 'utf8'), ''); assert.equal(fs.realpathSync(at('node_modules/db')), at('packages/db')); assert.equal(fs.readFileSync(at('.venv/bin/pytest'), 'utf8'), `#!${c.dir}/.venv/bin/python\n`);
+  fs.writeFileSync(at('node_modules/a/i.js'), '2'); assert.equal(fs.readFileSync(path.join(root, 'node_modules/a/i.js'), 'utf8'), '1'); assert.equal(git('status', '--short'), '');
+  assert.match(s.args()[0].at(-1), /own copy of the project/); assert.ok(!s.args()[0].includes('--worktree'));
+  const id2 = s.chats.create({ type: 'coding', project: root, text: 'go', mode: 'work', copy: true }); s.chats.stop(id2); await s.idle();
+  assert.match(s.chats.view(id2).messages.at(-1).text, /stopped/); assert.ok(!git('worktree', 'list').includes(id2.slice(0, 8))); assert.equal(s.args().length, 1);
 });
