@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Office</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231d4e4a'/><rect x='3' y='4' width='10' height='6' fill='%23f3c64e'/><rect x='7' y='10' width='2' height='3' fill='%23fff'/></svg>">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D office. The staff list has the same information as text."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header id="top">
+  <div id="counts" role="status"></div>
+  <div class="tools">
+    <select id="window" aria-label="How far back to show finished agents">
+      <option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+    </select>
+    <button id="btn-map" title="M">Overview</button>
+    <button id="btn-meet" hidden></button>
+    <button id="btn-new" class="main" title="N">New agent</button>
+    <button id="btn-report" title="R">Work report</button>
+  </div>
+</header>
+
+<nav id="roster" aria-label="Staff list"></nav>
+<aside id="panel" aria-label="Agent details" hidden><div id="pbody"></div><section id="chat" aria-label="Meeting chat" hidden></section></aside>
+<div id="prompt" hidden></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="help"><b>WASD</b> walk <b>Shift</b> run <b>Drag</b> look <b>Scroll</b> zoom <b>E</b> talk <b>M</b> overview <b>R</b> report <b>N</b> new agent</div>
+<dialog id="report" aria-label="Work report"></dialog>
+<dialog id="hire" aria-labelledby="hire-t"></dialog>
+<div id="loading">Opening the office…</div>
+<script type="module" src="/office.js"></script>
+</body>
+</html>
