@@ -58,6 +58,9 @@ When it finishes it waits at its desk ("your turn") until you reply or choose **
   and installing a package in a copy does not touch your main folder. Local `.env` files are left out on purpose, and an
   empty `.env` stops tools from finding the one in your main folder, so agents do not get your database logins that way.
   A copy stays until you remove it: `git worktree list`, then `git worktree remove --force <path>`.
+- **Start from branch** (with its own copy): any branch on your Mac or on GitHub. `origin/…` branches are fetched first.
+- **Skills**: type `/` in a task or chat, or use the list. They come from the branch the agent works on, so another branch may have others.
+  Most need "Can do work". In a group meeting, choose one agent first.
 - Up to six agents can run from the office at once. Stopping the office stops them; their work so far is kept.
 
 ## Where the data comes from
@@ -73,3 +76,11 @@ Write a JSON file to `~/.agent-office/agents/<name>.json` and update it as the a
     {"title":"Nightly research","type":"Codex","dept":"research","status":"working","action":"Reading papers","project":"foo","report":"..."}
 
 `dept`: coding, review, research, ops. `status`: working, needs, idle, done. Delete the file to remove the agent.
+
+## Accounts and limits
+
+**Account** (or `/login` in any chat) shows who is signed in and opens Claude's own sign-in page in your browser. The office never sees a password.
+Your terminal uses the same login, so it changes there too. Switching has to wait until no office agent is working.
+
+When an agent hits a usage limit, its chat offers **Switch account** and **Continue**. A session that began on another account goes on only after you
+confirm it, by name, because the whole conversation then goes through that account.

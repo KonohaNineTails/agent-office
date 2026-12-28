@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { Collector } from './collector.mjs';
 import { Chats, ChatError } from './chat.mjs';
 import { Meeting } from './meeting.mjs';
+import { Account } from './account.mjs';
+import { branches, skills } from './project.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 4600;
@@ -13,9 +15,10 @@ const STATIC = { '/': ['public/index.html', 'text/html'], '/office.js': ['public
   '/vendor/three.module.js': ['node_modules/three/build/three.module.js', 'text/javascript'], '/vendor/three.core.js': ['node_modules/three/build/three.core.js', 'text/javascript'] };
 
 const c = new Collector(), clients = new Set();
-const chats = new Chats(c, (id, chat) => { if (!chat.busy || !chat.partial) push(); const m = `event: chat\ndata: ${JSON.stringify({ id, chat })}\n\n`; for (const r of clients) r.write(m); });
+const account = new Account(v => { for (const r of clients) r.write(`event: account\ndata: ${JSON.stringify(v)}\n\n`); }); account.refresh();
+const chats = new Chats(c, (id, chat) => { if (!chat.busy || !chat.partial) push(); const m = `event: chat\ndata: ${JSON.stringify({ id, chat })}\n\n`; for (const r of clients) r.write(m); }, { account: () => account.key() });
 const meeting = new Meeting(chats, m => { const e = `event: meeting\ndata: ${JSON.stringify(m)}\n\n`; for (const r of clients) r.write(e); });
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { chats.stopAll(); process.exit(0); });
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { chats.stopAll(); account.cancel(); process.exit(0); });
 let last = '{"agents":[]}', ready = false;
 
 const server = http.createServer(async (req, res) => {
@@ -29,6 +32,13 @@ const server = http.createServer(async (req, res) => {
     if (s) return send(200, s[1] + '; charset=utf-8', await fsp.readFile(path.join(ROOT, s[0])));
     if (u.pathname === '/api/state') return send(200, 'application/json', last);
     if (u.pathname === '/api/projects') return send(200, 'application/json', JSON.stringify(chats.projects()));
+    if (u.pathname === '/api/account') return send(200, 'application/json', JSON.stringify(await account.refresh()));
+    if (u.pathname === '/api/branches' || u.pathname === '/api/skills') {
+      // Only folders the office already knows: a listed project, or the folder an agent works in.
+      const q = u.searchParams, root = q.has('agent') ? c.agents.get(q.get('agent'))?.cwd : chats.projects().find(p => p.path === q.get('project'))?.path; if (!root) return send(404, 'text/plain', 'Not found');
+      if (u.pathname === '/api/branches') return send(200, 'application/json', JSON.stringify((await branches(root)).slice(0, 500).map(({ name, when }) => ({ name, when }))));
+      const b = q.get('branch'), ref = b ? (await branches(root)).find(x => x.name === b)?.ref : ''; return ref === undefined ? send(404, 'text/plain', 'Not found') : send(200, 'application/json', JSON.stringify(await skills(root, ref)));
+    }
     if (u.pathname === '/api/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
       if (ready) res.write(`data: ${last}\n\n`);
@@ -46,13 +56,14 @@ const server = http.createServer(async (req, res) => {
 async function post(req, send) {
   const fail = (code, error) => send(code, 'application/json', JSON.stringify({ error })), h = req.headers;
   if (h.origin !== `http://${h.host}` || (h['sec-fetch-site'] ?? 'same-origin') !== 'same-origin' || h['x-agent-office'] !== '1' || !/^application\/json\b/.test(h['content-type'] ?? '')) return fail(403, 'Forbidden');
-  const m = /^\/api\/chat\/([\w-]+)\/(send|stop|done)$/.exec(req.url), isNew = req.url === '/api/new', mt = /^\/api\/meeting\/(join|leave|end|say|stop)$/.exec(req.url)?.[1]; if (!m && !isNew && !mt) return fail(404, 'Not found');
+  const m = /^\/api\/chat\/([\w-]+)\/(send|stop|done|continue|allow)$/.exec(req.url), isNew = req.url === '/api/new', mt = /^\/api\/meeting\/(join|leave|end|say|stop)$/.exec(req.url)?.[1], ac = /^\/api\/account\/(login|cancel)$/.exec(req.url)?.[1]; if (!m && !isNew && !mt && !ac) return fail(404, 'Not found');
   try {
     const parts = []; let n = 0; for await (const p of req) { n += p.length; if (n > 200000) return fail(413, 'That message is too long.'); parts.push(p); }
     const b = JSON.parse(Buffer.concat(parts).toString() || '{}');
-    if (isNew) { const id = chats.create(b); push(); return send(200, 'application/json', JSON.stringify({ id })); }
+    if (isNew) { const id = await chats.create(b); push(); return send(200, 'application/json', JSON.stringify({ id })); }
     if (mt) { if (mt === 'join') meeting.join(b.ids); else if (mt === 'leave') meeting.leave(b.id); else if (mt === 'say') meeting.say(b); else meeting[mt](); return send(200, 'application/json', '{"ok":true}'); }
-    if (m[2] === 'done') chats.done(m[1]); else if (m[2] === 'stop') chats.stop(m[1]); else await chats.send(m[1], b.text, b.mode);
+    if (ac) { if (ac === 'login') account.login(chats.running.size); else account.cancel(); return send(200, 'application/json', '{"ok":true}'); }
+    if (m[2] === 'continue') await chats.resume(m[1], b.account); else if (m[2] === 'allow') await chats.allow(m[1], b.account); else if (m[2] === 'done') chats.done(m[1]); else if (m[2] === 'stop') chats.stop(m[1]); else await chats.send(m[1], b.text, b.mode);
     send(200, 'application/json', '{"ok":true}');
   } catch (e) { if (e instanceof ChatError) return fail(409, e.message); if (e instanceof SyntaxError) return fail(400, 'Bad request'); console.error(e); fail(500, 'The office server hit an error.'); }
 }

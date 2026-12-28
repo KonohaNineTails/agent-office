@@ -477,6 +477,52 @@ const TASKS = {
   ops: { name: 'QA & tickets', hint: 'Test, or work on Jira', mode: 'work', text: '' },
   meeting: { name: 'Meeting', hint: 'Talk an idea through', mode: 'talk', text: '' } };
 const EXAMPLE = { coding: 'What should it build or fix?', review: '', research: 'What do you want to know?', ops: 'What should it test, or which ticket?', meeting: 'What do you want to discuss?' };
+
+/* ---------- skills: type / to see what this project has ---------- */
+async function getSkills(q) { const r = await fetch('/api/skills?' + new URLSearchParams(q)).catch(() => null); return r?.ok ? r.json() : { list: [], elsewhere: [] }; }
+const LOGIN = { name: 'login', about: 'Switch the Claude account the office uses', from: 'office' };
+function slash(ta, source) { // `source` says whose skills to show, or null
+  const box = el('ul', 'slash'); box.hidden = true; box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', 'Skills'); let list = [], at = 0, key = '', found = null;
+  const close = () => { box.hidden = true; }, pick = s => { close(); ta.value = `/${s.name} `; ta.dispatchEvent(new Event('input')); close(); ta.focus(); };
+  const draw = () => {
+    const w = /^\/(\S*)$/.exec(ta.value)?.[1].toLowerCase(); if (w === undefined || document.activeElement !== ta) return close();
+    list = [...(found?.list ?? []), LOGIN].filter(s => s.name.toLowerCase().includes(w)); at = Math.min(at, Math.max(0, list.length - 1));
+    const none = found && !found.list.some(s => s.from === 'project'), src = source();
+    box.replaceChildren(...list.map((s, i) => { const o = el('li', i === at ? 'on' : '', el('b', '', '/' + s.name), el('span', '', s.about)); o.setAttribute('role', 'option'); o.setAttribute('aria-selected', i === at); o.onpointerdown = e => { e.preventDefault(); pick(s); }; return o; }),
+      ...(none || !src ? [el('li', 'why', !src ? 'Choose one agent to see its skills.' : 'This branch has no skills of its own.' + (found.elsewhere.length ? ` Found on ${found.elsewhere.join(', ')}.` : ''))] : []));
+    box.hidden = !box.children.length; box.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  };
+  ta.addEventListener('input', async () => { at = 0; if (!ta.value.startsWith('/')) return close(); const q = source(), k = JSON.stringify(q); if (k !== key) { key = k; found = null; const f = q ? await getSkills(q) : null; if (key !== k) return; found = f; } draw(); });
+  ta.addEventListener('blur', () => { close(); key = ''; });
+  ta.addEventListener('keydown', e => {
+    if (box.hidden || !list.length || e.isComposing) return; const k = e.key; if (!['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(k) || k === 'Enter' && (e.metaKey || e.ctrlKey)) return;
+    if (k === 'Enter' && ta.value === '/' + list[at].name) return close(); // already typed in full: send it
+    e.preventDefault(); e.stopImmediatePropagation(); if (k === 'Escape') close(); else if (k === 'Enter' || k === 'Tab') pick(list[at]); else { at = (at + (k === 'ArrowDown' ? 1 : list.length - 1)) % list.length; draw(); }
+  }, true);
+  return el('div', 'typing', box, ta);
+}
+
+/* ---------- the Claude account ---------- */
+let acct = null, acctErr = '';
+const acctKey = () => acct?.loggedIn && acct.email ? `${acct.email} / ${acct.org}` : '', acctName = () => acctKey() ? acct.email + (acct.org && !acct.org.includes(acct.email) ? `, ${acct.org}` : '') : 'no account';
+async function loadAcct() { const r = await fetch('/api/account').catch(() => null); if (r?.ok) setAcct(await r.json()); }
+function setAcct(v) { acct = v; if ($('#account').open) drawAcct(); if (selected === 'group' && group) drawGroup(); else drawChat(); }
+async function postAcct(what) { const r = await fetch('/api/account/' + what, { method: 'POST', headers: { 'content-type': 'application/json', 'x-agent-office': '1' }, body: '{}' }).catch(() => null); acctErr = r?.ok ? '' : (await r?.json().catch(() => null))?.error ?? 'Could not reach the office server.'; drawAcct(); }
+function openAcct() { const d = $('#account'); acctErr = ''; drawAcct(); if (!d.open) d.showModal(); loadAcct(); }
+function drawAcct() {
+  const d = $('#account'), h = el('h1', '', 'Claude account'), close = el('button', '', 'Close'), go = el('button', 'main', acct?.loggedIn ? 'Switch account' : 'Sign in'), stop = el('button', '', 'Cancel sign-in'); h.id = 'acct-t'; close.onclick = () => d.close(); go.onclick = () => { go.disabled = true; postAcct('login'); }; stop.onclick = () => postAcct('cancel');
+  const err = el('p', 'cerr', acctErr || acct?.error || ''); err.setAttribute('role', 'alert');
+  d.replaceChildren(h, el('p', '', !acct ? 'Checking…' : acct.loggedIn ? el('b', '', acctName()) : 'Nobody is signed in.', acct?.loggedIn && acct.plan ? ` (${acct.plan} plan)` : ''),
+    el('p', 'chint', acct?.signing ? 'Finish signing in on the Claude page in your browser. It starts with the account that browser is using, so switch there first if you want another one.' : 'Claude opens its own sign-in page in your browser. The office never sees your password. Your terminal uses the same account, so it changes there too.'), err, el('div', 'crow end', close, acct?.signing ? stop : go));
+}
+// Buttons under an error that has a way on.
+function wayOn(m, act) {
+  const b = (t, f, c = '') => { const x = el('button', c, t); x.type = 'button'; x.onclick = async () => { x.disabled = true; await f(); x.disabled = false; }; return x; };
+  if (m.kind === 'limit') return el('div', 'wayon', b('Switch account', openAcct), ...(act.limit ? [b('Continue', act.limit, 'main')] : []));
+  if (m.kind === 'account') return el('div', 'wayon', el('p', 'chint', acctKey() ? `This session began on another account. If you continue, the whole conversation, including any code in it, goes through ${acctName()}.` : 'Sign in first.'), b('Switch account', openAcct), ...(acctKey() ? [b('Continue on this account', act.account, 'main')] : []));
+  return '';
+}
+
 let hireForm = null;
 async function openHire() {
   const d = $('#hire'); if (d.open) return; const list = await fetch('/api/projects').then(r => r.json()).catch(() => null);
@@ -485,25 +531,30 @@ async function openHire() {
     const field = (label, c, id) => { c.id = id; const l = el('label', '', label); l.htmlFor = id; return el('div', 'field', l, c); };
     for (const [k, t] of Object.entries(TASKS)) { const i = el('input'); i.type = 'radio'; i.name = 'type'; i.value = k; i.checked = k === 'coding'; i.onchange = () => pick(k); radios.append(el('label', '', i, el('b', '', t.name), el('span', '', t.hint))); }
     radios.setAttribute('role', 'radiogroup'); radios.setAttribute('aria-label', 'Kind of work');
-    F.project = el('select'); F.text = el('textarea'); F.text.rows = 6; F.text.oninput = () => F.touched = !!F.text.value.trim(); F.text.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) f.requestSubmit(); };
+    F.project = el('select'); F.text = el('textarea'); F.text.rows = 4; F.text.oninput = () => F.touched = !!F.text.value.trim(); F.text.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) f.requestSubmit(); };
     F.mode = el('select'); for (const [k, t] of Object.entries(MODES)) { const o = el('option', '', t); o.value = k; F.mode.append(o); }
     F.model = el('select'); for (const [k, t] of [['', 'Your default'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']]) { const o = el('option', '', t); o.value = k; F.model.append(o); }
     F.copy = el('input'); F.copy.type = 'checkbox'; F.note = el('p', 'chint'); F.err = el('p', 'cerr'); F.err.setAttribute('role', 'alert'); F.go = el('button', 'main', 'Start');
     F.trust = el('input'); F.trust.type = 'checkbox'; F.trustRow = el('label', 'check', F.trust, 'I trust this folder. Its own Claude settings and hooks may run commands.');
-    F.copyRow = el('label', 'check', F.copy, 'Give it its own copy of the project (git worktree)'); F.project.onchange = () => { F.trust.checked = false; hint(); }; F.mode.onchange = F.copy.onchange = () => hint();
+    F.copyRow = el('label', 'check', F.copy, 'Give it its own copy of the project (git worktree)'); F.project.onchange = () => { F.trust.checked = false; loadBranches(); hint(); loadSkills(); }; F.mode.onchange = F.copy.onchange = () => { hint(); loadSkills(); };
+    F.branch = el('input'); F.branch.setAttribute('list', 'h-branches'); F.branch.autocomplete = 'off'; F.branch.spellcheck = false; F.names = el('datalist'); F.names.id = 'h-branches'; F.branchRow = field('Start from branch', F.branch, 'h-branch'); F.branchRow.append(F.names); F.branch.onchange = () => { hint(); loadSkills(); };
+    F.skill = el('select'); F.skillRow = field('Use a skill', F.skill, 'h-skill'); F.skillNote = el('p', 'chint'); F.skill.onchange = () => { const s = F.skill.value; F.skill.value = ''; if (!s) return; F.text.value = `/${s} ` + (F.touched ? F.text.value.replace(/^\/\S+\s*/, '') : ''); F.touched = true; F.mode.value = 'work'; hint(); F.text.focus(); };
+    const src = F.src = () => F.project.value ? { project: F.project.value, ...(!F.branchRow.hidden && F.branch.value.trim() ? { branch: F.branch.value.trim() } : {}) } : null;
+    const loadSkills = F.loadSkills = async () => { const q = src(), k = F.skillKey = JSON.stringify(q); if (!q) return; const s = await getSkills(q); if (F.skillKey !== k) return; const first = el('option', '', s.list.length ? 'Choose…' : 'None on this branch'); first.value = ''; F.skill.replaceChildren(first, ...s.list.map(x => { const o = el('option', '', '/' + x.name); o.value = x.name; o.title = x.about; return o; })); F.skill.disabled = !s.list.length; F.skillNote.textContent = s.elsewhere.length ? `This branch has no skills of its own. ${s.elsewhere.join(', ')} ${s.elsewhere.length > 1 ? 'have' : 'has'} some: give the agent its own copy and start from there.` : ''; };
+    const loadBranches = F.loadBranches = async () => { const p = F.project.value; F.branch.value = ''; F.names.replaceChildren(); const r = await fetch('/api/branches?' + new URLSearchParams({ project: p })).catch(() => null), l = r?.ok ? await r.json() : []; if (F.project.value === p) F.names.replaceChildren(...l.map(b => { const o = el('option'); o.value = b.name; o.label = b.when; return o; })); };
     const cancel = el('button', '', 'Cancel'), h = el('h1', '', 'New agent'); h.id = 'hire-t'; cancel.type = 'button'; cancel.onclick = () => d.close();
-    f.append(h, radios, field('Task', F.text, 'h-text'), el('div', 'cols', field('Project', F.project, 'h-project'), field('What it may do', F.mode, 'h-mode'), field('Model', F.model, 'h-model')), F.copyRow, F.trustRow, F.note, F.err, el('div', 'crow end', cancel, F.go)); d.append(f);
+    f.append(h, radios, field('Task', F.text, 'h-text'), el('div', 'cols', field('Project', F.project, 'h-project'), field('What it may do', F.mode, 'h-mode'), field('Model', F.model, 'h-model')), F.copyRow, el('div', 'cols two', F.skillRow, F.branchRow), F.skillNote, F.trustRow, F.note, F.err, el('div', 'crow end', cancel, F.go)); d.append(f); const spot = F.text.parentNode; spot.append(slash(F.text, src));
     const hint = () => {
-      const p = F.list?.find(x => x.path === F.project.value), work = F.mode.value === 'work'; F.copyRow.hidden = !work || !p?.git; F.trustRow.hidden = !p || p.trusted; const copy = !F.copyRow.hidden && F.copy.checked;
-      F.note.textContent = !p ? '' : copy ? `It starts from the last commit on ${p.branch}, on its own branch. It gets a clone of your installed packages (.venv, node_modules), which can take half a minute. Uncommitted changes and local .env files are not in it.`
+      const p = F.list?.find(x => x.path === F.project.value), work = F.mode.value === 'work'; F.copyRow.hidden = !work || !p?.git; F.trustRow.hidden = !p || p.trusted; const copy = !F.copyRow.hidden && F.copy.checked, from = F.branch.value.trim(); F.branchRow.hidden = !copy; F.branch.placeholder = p?.branch ? `${p.branch} (now)` : '';
+      F.note.textContent = !p ? '' : copy ? `It starts from ${from.startsWith('origin/') ? `the latest ${from.slice(7)} on GitHub` : `the last commit on ${from || p.branch}`}, on its own branch. It gets a clone of your installed packages (.venv, node_modules), which can take half a minute. Uncommitted changes and local .env files are not in it.`
         : work ? `It can run commands and change files in ${p.name}${p.branch ? `, on ${p.branch}` : ''}. Auto mode checks each step.` + (p.open ? ` ${p.open === 1 ? 'Another session is' : p.open + ' other sessions are'} open in this folder.` : '')
         : F.mode.value === 'research' ? 'It can read files in the project and search the web, but not change anything.' : 'It can read files in the project but not change anything.';
       F.note.classList.toggle('warn', work && !copy && !!p?.open);
     };
-    const pick = F.pick = k => { F.type = k; const t = TASKS[k]; if (!F.touched) F.text.value = t.text; F.text.placeholder = EXAMPLE[k]; F.mode.value = t.mode; F.copy.checked = !!t.copy; hint(); if (d.open) { F.text.focus(); if (k === 'review' && !F.touched) F.text.setSelectionRange(26, 26); } };
+    const pick = F.pick = k => { F.type = k; const t = TASKS[k]; if (!F.touched) F.text.value = t.text; F.text.placeholder = EXAMPLE[k]; F.mode.value = t.mode; F.copy.checked = !!t.copy; hint(); loadSkills(); if (d.open) { F.text.focus(); if (k === 'review' && !F.touched) F.text.setSelectionRange(26, 26); } };
     f.onsubmit = async e => {
-      e.preventDefault(); if (F.go.disabled) return; F.go.disabled = true; F.err.textContent = '';
-      const r = await fetch('/api/new', { method: 'POST', headers: { 'content-type': 'application/json', 'x-agent-office': '1' }, body: JSON.stringify({ type: F.type, project: F.project.value, text: F.text.value, mode: F.mode.value, model: F.model.value, trust: F.trust.checked, copy: !F.copyRow.hidden && F.copy.checked }) }).catch(() => null);
+      e.preventDefault(); if (/^\/login\s*$/.test(F.text.value)) { F.text.value = ''; F.touched = false; d.close(); return openAcct(); } if (F.go.disabled) return; F.go.disabled = true; F.err.textContent = '';
+      const r = await fetch('/api/new', { method: 'POST', headers: { 'content-type': 'application/json', 'x-agent-office': '1' }, body: JSON.stringify({ type: F.type, project: F.project.value, text: F.text.value, mode: F.mode.value, model: F.model.value, trust: F.trust.checked, copy: !F.copyRow.hidden && F.copy.checked, branch: F.branchRow.hidden ? '' : F.branch.value.trim() }) }).catch(() => null);
       const j = await r?.json().catch(() => null); F.go.disabled = false; if (!r?.ok) { F.err.textContent = j?.error ?? 'Could not reach the office server.'; return; }
       F.text.value = ''; F.touched = false; d.close(); all = (await fetch('/api/state').then(x => x.json())).agents; refresh(); select(j.id); if (F.type === 'meeting' && !group) meet(j.id);
     };
@@ -512,7 +563,7 @@ async function openHire() {
   const opt = p => { const o = el('option', '', p.nick ? `${p.nick} (${p.name})` : p.repo ? `${p.name} (${p.repo})` : p.name); o.value = p.path; o.title = p.path; return o; }, group = (name, l) => { const g = el('optgroup', '', ...l.map(opt)); g.label = name; return g; };
   const rest = F.list.filter(p => !p.used), groups = [...new Set(rest.map(p => p.group))].sort();
   F.trust.checked = false; F.project.replaceChildren(...[group('Used in the last 30 days', F.list.filter(p => p.used)), ...groups.map(g => group(g, rest.filter(p => p.group === g)))].filter(g => g.children.length)); if (F.list.some(p => p.path === was)) F.project.value = was;
-  d.showModal(); F.pick(F.type); F.text.focus();
+  F.loadBranches(); d.showModal(); F.pick(F.type); F.text.focus();
 }
 async function openChat(id) { chatErr = ''; const r = await fetch('/api/chat/' + id).catch(() => null); if (r?.ok) { chats.set(id, await r.json()); drawChat(); $('#chat textarea')?.focus({ preventScroll: true }); } }
 async function postChat(id, what, data = {}) {
@@ -544,47 +595,48 @@ function drawGroup() {
   }
   if (chatFor !== 'group') {
     chatFor = 'group'; const ta = el('textarea'), err = el('p', 'cerr'), to = el('select', 'to'), mode = el('select', 'mode'), order = el('select', 'order'), go = el('button', 'main go', 'Send'), stop = el('button', 'stop', 'Stop'), more = el('button', 'again', 'Let them discuss');
-    const form = el('form', '', ta, el('div', 'crow three', to, order, mode), el('div', 'crow end', more, stop, go)); err.setAttribute('role', 'alert'); ta.rows = 3; ta.placeholder = 'Ask the room…'; ta.setAttribute('aria-label', 'Message to the meeting'); ta.value = drafts.get('group') ?? ''; ta.oninput = () => drafts.set('group', ta.value);
+    const form = el('form', '', slash(ta, () => gTo ? { agent: gTo } : null), el('div', 'crow three', to, order, mode), el('div', 'crow end', more, stop, go)); err.setAttribute('role', 'alert'); ta.rows = 3; ta.placeholder = 'Ask the room…'; ta.setAttribute('aria-label', 'Message to the meeting'); ta.value = drafts.get('group') ?? ''; ta.oninput = () => drafts.set('group', ta.value);
     for (const [s, l, os] of [[mode, 'What they may do', { talk: 'Just talk', research: 'Read + web', work: 'Can do work' }], [order, 'How they answer', { turn: 'In turn', once: 'All at once' }]]) { s.setAttribute('aria-label', l); for (const [v, t] of Object.entries(os)) { const o = el('option', '', t); o.value = v; s.append(o); } }
     to.setAttribute('aria-label', 'Who should answer'); to.onchange = () => { gTo = to.value; drawGroup(); }; mode.onchange = () => { gMode = mode.value; drawGroup(); }; order.onchange = () => { gOrder = order.value; drawGroup(); };
     more.type = stop.type = 'button'; stop.onclick = () => postMeeting('stop'); more.title = 'One more round: each agent responds to what the others said'; more.onclick = async () => { gErr = await postMeeting('say', { discuss: true, mode: gMode === 'work' ? 'talk' : gMode, order: 'turn' }); if (group && selected === 'group') drawGroup(); };
     ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } else if (e.key === 'Escape') ta.blur(); };
-    form.onsubmit = async e => { e.preventDefault(); const text = ta.value.trim(); if (!text || go.disabled) return; go.disabled = true; gErr = await postMeeting('say', { text, to: gTo || undefined, mode: gMode, order: gOrder }); if (!gErr) { drafts.delete('group'); ta.value = ''; } if (group && selected === 'group') drawGroup(); };
+    form.onsubmit = async e => { e.preventDefault(); const text = ta.value.trim(); if (text === '/login') { ta.value = ''; drafts.delete('group'); return openAcct(); } if (!text || go.disabled) return; go.disabled = true; gErr = await postMeeting('say', { text, to: gTo || undefined, mode: gMode, order: gOrder }); if (!gErr) { drafts.delete('group'); ta.value = ''; } if (group && selected === 'group') drawGroup(); };
     root.replaceChildren(el('div', 'clog'), el('p', 'chint'), err, form);
   }
   const log = root.querySelector('.clog'), q = c => root.querySelector(c), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60, busy = group.busy;
   if (gTo && !group.members.includes(gTo)) gTo = ''; if (!gTo && gMode === 'work' || gTo && byId(gTo)?.open && gMode === 'work') gMode = 'talk';
   const say = (id, node) => { const h = el('div', 'from', nm(id)); if (byId(id)) h.style.color = `color-mix(in srgb, ${DEPTS[deptOf(byId(id))].color} 75%, black)`; return el('div', 'msg agent', h, node); };
-  const kids = group.messages.map(m => m.who === 'agent' ? say(m.from, md(m.text)) : m.who === 'you' ? el('div', 'msg you', ...(m.to ? [el('div', 'from', 'To ' + nm(m.to))] : []), m.text) : el('div', 'msg ' + m.who, m.from ? `${nm(m.from)}: ${m.text}` : m.text));
+  const kids = group.messages.map(m => m.who === 'agent' ? say(m.from, md(m.text)) : m.who === 'you' ? el('div', 'msg you', ...(m.to ? [el('div', 'from', 'To ' + nm(m.to))] : []), m.text) : el('div', 'msg ' + m.who, m.from ? `${nm(m.from)}: ${m.text}` : m.text, m.kind && m === group.messages.findLast(x => x.from === m.from) && !group.busy ? wayOn(m, { account: async () => { gErr = await postChat(m.from, 'allow', { account: acctKey() }) || 'Allowed. Ask your question again.'; drawGroup(); } }) : ''));
   if (!group.messages.some(m => m.who === 'you')) kids.push(el('p', 'meta', 'Everyone keeps the memory of their own work and hears what is said here.'));
   for (const id of group.speaking) { const c = chats.get(id); kids.push(say(id, c?.partial ? md(c.partial) : el('span', 'meta', (c?.step || 'Thinking') + '…'))); }
   log.replaceChildren(...kids); if (atEnd || log.count !== group.messages.length && log.count === undefined) log.scrollTop = log.scrollHeight; log.count = group.messages.length;
   const tk = group.members.join(); if (q('.to').key !== tk) { q('.to').key = tk; const o0 = el('option', '', 'Everyone'); o0.value = ''; q('.to').replaceChildren(o0, ...mem.map(a => { const o = el('option', '', a.title); o.value = a.id; return o; })); }
   q('.to').value = gTo; q('.mode').value = gMode; q('.mode').options[2].disabled = !gTo || !!byId(gTo)?.open; q('.order').value = gOrder; q('.order').disabled = busy || !!gTo; q('.to').disabled = q('.mode').disabled = q('.go').disabled = busy; q('.stop').hidden = !busy; q('.again').hidden = busy || mem.length < 2 || !group.messages.some(m => m.who === 'agent'); q('.cerr').textContent = gErr;
   const opened = mem.filter(a => a.open).length;
-  q('.chint').textContent = (gMode === 'work' ? `Only ${nm(gTo)} answers. It can run commands and change files in ${byId(gTo)?.project}.` : (gTo ? 'Only one agent answers, but the others will hear it. ' : gOrder === 'turn' ? `All ${mem.length} answer, each hearing the ones before. ` : `All ${mem.length} answer at the same time, without hearing each other this round. `) + (gMode === 'research' ? 'They can read files and search the web.' : 'They can read files but not change anything.')) + (opened ? ` ${opened === 1 ? 'One is' : opened + ' are'} open in a terminal, so a copy answers.` : '');
+  q(':scope > .chint').textContent = (gMode === 'work' ? `Only ${nm(gTo)} answers. It can run commands and change files in ${byId(gTo)?.project}.` : (gTo ? 'Only one agent answers, but the others will hear it. ' : gOrder === 'turn' ? `All ${mem.length} answer, each hearing the ones before. ` : `All ${mem.length} answer at the same time, without hearing each other this round. `) + (gMode === 'research' ? 'They can read files and search the web.' : 'They can read files but not change anything.')) + (opened ? ` ${opened === 1 ? 'One is' : opened + ' are'} open in a terminal, so a copy answers.` : '');
 }
 function drawChat() {
   if (selected !== meetingId) return;
   const a = meetingId && byId(meetingId), root = $('#chat'); if (!a) return;
   if (a.kind !== 'session') { chatFor = null; const par = a.parent && byId(a.parent); root.replaceChildren(el('p', 'meta', a.kind === 'subagent' ? 'Helpers report to the session that started them and cannot be messaged.' + (par ? ' Open “' + par.title + '” to talk to it.' : '') : 'Only Claude Code sessions can be messaged.')); return; }
   if (chatFor !== a.id) {
-    chatFor = a.id; const id = a.id, ta = el('textarea'), err = el('p', 'cerr'), mode = el('select'), go = el('button', 'main', 'Send'), stop = el('button', '', 'Stop'), form = el('form', '', ta, el('div', 'crow', mode, stop, go));
+    chatFor = a.id; const id = a.id, ta = el('textarea'), err = el('p', 'cerr'), mode = el('select'), go = el('button', 'main', 'Send'), stop = el('button', '', 'Stop'), form = el('form', '', slash(ta, () => ({ agent: id })), el('div', 'crow', mode, stop, go));
     err.setAttribute('role', 'alert'); ta.rows = 3; ta.value = drafts.get(id) ?? ''; ta.placeholder = 'Ask about its work…'; ta.setAttribute('aria-label', 'Message'); ta.oninput = () => drafts.set(id, ta.value);
     for (const [v, t] of Object.entries(MODES)) { const o = el('option', '', t); o.value = v; mode.append(o); } mode.setAttribute('aria-label', 'What it may do'); mode.onchange = () => { chatMode = mode.value; drawChat(); };
     stop.type = 'button'; stop.onclick = () => postChat(id, 'stop');
     ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } else if (e.key === 'Escape') ta.blur(); };
-    form.onsubmit = async e => { e.preventDefault(); const text = ta.value.trim(); if (!text || go.disabled) return; go.disabled = true; chatErr = await postChat(id, 'send', { text, mode: chatMode }); if (!chatErr) { drafts.delete(id); if (chatFor === id) ta.value = ''; } drawChat(); };
+    form.onsubmit = async e => { e.preventDefault(); const text = ta.value.trim(); if (text === '/login') { ta.value = ''; drafts.delete(id); return openAcct(); } if (!text || go.disabled) return; go.disabled = true; chatErr = await postChat(id, 'send', { text, mode: chatMode }); if (!chatErr) { drafts.delete(id); if (chatFor === id) ta.value = ''; } drawChat(); };
     root.replaceChildren(el('div', 'clog'), el('p', 'chint'), err, form);
   }
   const c = chats.get(a.id) ?? { messages: [], busy: false }, log = root.querySelector('.clog'), asked = c.messages.findLast(m => m.who === 'you'), open = a.open, can = { work: `It can run commands and change files in ${a.project}. Auto mode checks each step.`, research: 'It can read files and search the web, but not change anything.', talk: 'It can read files but not change anything.' }[chatMode], atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-  if (open && chatMode === 'work') chatMode = 'talk';
+  if (open && chatMode === 'work') chatMode = 'talk'; if (c.messages.at(-1)?.kind && !acct) loadAcct();
   const msg = m => { const d = el('div', 'msg ' + m.who, m.who === 'agent' ? md(m.text) : m.text); return d; }, kids = c.messages.map(msg);
   if (!kids.length) kids.push(el('p', 'meta', 'It remembers the whole session. Ask what it did, why, or what is left.'));
+  const end = c.messages.at(-1), goOn = async () => { chatErr = await postChat(a.id, 'continue', { account: acctKey() }); drawChat(); }; if (end?.kind && !c.busy) kids.push(wayOn(end, { limit: goOn, account: goOn }));
   if (c.busy) kids.push(el('div', 'msg agent', c.partial ? md(c.partial) : el('span', 'meta', (c.step || 'Thinking') + '…')), ...(c.partial && c.step !== 'Replying' ? [el('div', 'msg note', c.step + '…')] : []));
   log.replaceChildren(...kids); if (atEnd || c.busy !== log.wasBusy) log.scrollTop = log.scrollHeight; log.wasBusy = c.busy;
   const [mode, stop, go] = root.querySelectorAll('.crow > *'); mode.value = chatMode; mode.options[2].disabled = !!open; mode.disabled = c.busy; stop.hidden = !c.busy; go.disabled = c.busy; root.querySelector('.cerr').textContent = chatErr;
-  root.querySelector('.chint').textContent = open ? 'This session is open in a terminal, so a copy of it answers. The open one will not see this chat.' : asked?.copy ? 'You are talking to a copy, made while the session was open. ' + can : can;
+  root.querySelector(':scope > .chint').textContent = open ? 'This session is open in a terminal, so a copy of it answers. The open one will not see this chat.' : asked?.copy ? 'You are talking to a copy, made while the session was open. ' + can : can;
 }
 function select(id) { selected = id; panelSeq++; if (id !== 'group') $('#panel').classList.remove('group'); drawPanel(true); drawRoster(); }
 
@@ -612,6 +664,7 @@ es.onmessage = e => {
   if (!firstLoad) for (const a of all) { const o = old.get(a.id); if (o === a.status) continue; if (a.status === 'needs') toast(a, 'needs you'); else if (o === 'working' && inMeet(a.id)) continue; else if (o === 'working') toast(a, a.kind === 'subagent' ? 'handed in its work' : a.status === 'done' ? 'finished' : 'finished, your turn'); else if (!o && a.status === 'working') toast(a, 'started work'); }
   firstLoad = false; $('#loading').hidden = true;
 };
+es.addEventListener('account', e => setAcct(JSON.parse(e.data)));
 es.addEventListener('chat', e => { const { id, chat } = JSON.parse(e.data); chats.set(id, chat); if (id === meetingId) drawChat(); else if (selected === 'group' && group?.speaking.includes(id)) drawGroup(); });
 es.addEventListener('meeting', e => {
   const was = group, first = was === null && !es.met; es.met = true; group = JSON.parse(e.data); if (group) meetingId = null;
@@ -624,7 +677,7 @@ $('#btn-meet').onclick = () => { select('group'); $('#chat textarea')?.focus({ p
 es.onerror = () => { if (firstLoad) $('#loading').textContent = 'Waiting for the office server. Run npm start in the agent-office folder.'; else if (!$('#off')) { const d = el('button', '', 'Lost the office server. Reconnecting…'); d.id = 'off'; $('#toasts').append(d); } };
 es.onopen = () => $('#off')?.remove();
 $('#window').onchange = e => { windowDays = +e.target.value; save('days', windowDays); refresh(); e.target.blur(); };
-$('#btn-report').onclick = openReport; $('#btn-new').onclick = openHire; $('#btn-map').onclick = () => setMap(!overview);
+$('#btn-report').onclick = openReport; $('#btn-new').onclick = openHire; $('#btn-acct').onclick = openAcct; $('#btn-map').onclick = () => setMap(!overview);
 
 /* ---------- you: movement and camera ---------- */
 // a cat asleep by the fire
@@ -674,7 +727,7 @@ function walkTo(x, z) { you.path = route(you.x, you.z, x, z); follow = null; set
 // In a meeting you stand at the near end of the table, facing it, so nobody is hidden.
 const FLOOR = [8, 12.1]; function takeFloor() { walkTo(...FLOOR); }
 function visit(id) { const s = staff.get(id)?.spot ?? deskOf.get(id); if (s) { walkTo(s.x + 1.1, s.z + .5); } }
-const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || $('#report').open || $('#hire').open;
+const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || $('#report').open || $('#hire').open || $('#account').open;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; const k = e.key.toLowerCase();
   if (/^(w|a|s|d|arrow.*)$/.test(k) && !(k.startsWith('arrow') && e.target.closest?.('#panel,#roster'))) { keys.add(k); you.path = []; if (overview) setMap(false); e.preventDefault(); }

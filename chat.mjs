@@ -6,6 +6,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { clean, describeTool, newAgent } from './collector.mjs';
 import { makeCopy } from './copy.mjs';
+import { branches } from './project.mjs';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const NOTE = 'The user is speaking to you from the meeting room of Agent Office, a small chat window. Answer in plain words and keep it short.';
@@ -22,6 +23,9 @@ export const TYPES = { coding: 'coding', review: 'review', research: 'research',
 const copyNote = c => c?.dir ? ` You work in your own copy of the project: ${c.dir}, on branch ${c.branch}. Do not change anything in the original folder, ${c.from}.${c.cloned.length ? ` These installed dependencies were cloned into it, so use them: ${c.cloned.join(', ')}.` : ''}${c.skipped.length ? ` These could not be cloned: ${c.skipped.join(', ')}.` : ''} The local .env files are deliberately left out; an empty .env stands in for the main one. If something needs one, say so; do not copy or read the original.` : '';
 const modeArgs = (mode, extra) => [...MODES[mode].slice(0, -1), MODES[mode].at(-1) + extra]; // the last argument is the system note
 const MODELS = ['', 'opus', 'sonnet', 'haiku'];
+const CONTINUE = 'You were cut off by a usage limit. Continue where you left off. First check what you had already done, so nothing is done twice.';
+// Why a turn failed, when the office can offer a way on.
+export const failKind = t => /session was started with/i.test(t) ? 'account' : /\b(hit|reached) your [\w -]*limit|usage limit reached|limit\b.{0,20}\bresets\b|out of (extra )?usage/i.test(t) ? 'limit' : undefined;
 export class ChatError extends Error {}
 
 export function childEnv(env = process.env) {
@@ -29,8 +33,8 @@ export function childEnv(env = process.env) {
 }
 
 export class Chats {
-  constructor(collector, onChange, { bin = process.env.CLAUDE_BIN || 'claude', store = path.join(os.homedir(), '.agent-office', 'chats.json'), trustFile = path.join(os.homedir(), '.claude.json') } = {}) {
-    Object.assign(this, { collector, onChange, bin, store, trustFile, chats: new Map(), running: new Map() });
+  constructor(collector, onChange, { account = async () => '', bin = process.env.CLAUDE_BIN || 'claude', store = path.join(os.homedir(), '.agent-office', 'chats.json'), trustFile = path.join(os.homedir(), '.claude.json') } = {}) {
+    Object.assign(this, { collector, onChange, account, bin, store, trustFile, chats: new Map(), running: new Map() });
     try { for (const [id, c] of Object.entries(JSON.parse(fs.readFileSync(store, 'utf8')))) this.chats.set(id, { ...c, messages: c.messages ?? [], forks: c.forks ?? [] }); } catch {}
     collector.isRunning = id => this.running.has(id);
     this.hide();
@@ -72,23 +76,26 @@ export class Chats {
   checkText(text) { if (typeof text !== 'string' || !text.trim() || text.length > 20000) throw new ChatError('Write a message first (20,000 characters at most).'); }
   checkRoom() { if (this.running.size >= 6) throw new ChatError('Six agents are already working for the office. Wait for one to finish, or stop one.'); }
 
-  create({ type, project, text, mode, copy, model = '', trust }) {
+  async create({ type, project, text, mode, copy, model = '', trust, branch = '' }) {
     this.checkText(text); this.checkRoom();
     if (!Object.hasOwn(TYPES, type) || !Object.hasOwn(MODES, mode) || !MODELS.includes(model)) throw new ChatError('Unknown option.');
     const p = this.projects().find(x => x.path === project); if (!p) throw new ChatError('Choose a project from the list.');
     if (!p.trusted && trust !== true) throw new ChatError('Tick the box to confirm you trust this folder.');
     if (copy && !p.git) throw new ChatError('That folder is not a git repository, so it cannot have its own copy.');
-    const id = randomUUID(), first = clean(text.split('\n').find(l => l.trim()), 70).replace(/^\/?\S*https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)\S*/, '$1 PR $2').replace(/https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)\S*/, '$1 PR $2');
+    if (branch && !copy) throw new ChatError('Another branch needs its own copy of the project.');
+    const from = branch ? (await branches(p.path)).find(b => b.name === branch) : null; if (branch && !from) throw new ChatError('There is no branch with that name. Choose one from the list.');
+    this.checkRoom(); const id = randomUUID(), first = clean(text.split('\n').find(l => l.trim()), 70).replace(/^\/?\S*https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)\S*/, '$1 PR $2').replace(/https:\/\/github\.com\/[\w.-]+\/([\w.-]+)\/pull\/(\d+)\S*/, '$1 PR $2');
     const args = ['--session-id', id, `--name=${first}`, ...(model ? ['--model', model] : [])
     ];
     const a = newAgent(id, '', 'session'); Object.assign(a, { cwd: p.path, title: first, named: true, branch: p.branch ?? '', model, firstAt: Date.now(), lastAt: Date.now(), mtime: Date.now() });
     const run = { partial: '', step: 'Starting', stderr: '', stopped: false };
     this.running.set(id, run); this.collector.agents.set(id, a); this.collector.starting.add(id);
-    this.chats.set(id, { messages: [{ who: 'you', text: clean(text, 20000), t: Date.now(), mode, copy: false }], forks: [], dept: TYPES[type], project: p.path }); this.found = null; this.hide();
+    this.chats.set(id, { messages: [{ who: 'you', text: clean(text, 20000), t: Date.now(), mode, copy: false }], forks: [], dept: TYPES[type], project: p.path, retry: { prompt: text, mode } }); this.found = null; this.hide();
     const go = (cwd, c) => this.launch(id, id, [...args, ...modeArgs(mode, STARTED + copyNote(c))], cwd, text, run);
     if (!copy) { go(p.path); return id; }
     this.save(); this.changed(id); run.job = {};
-    makeCopy(p.path, 'office-' + id.slice(0, 8), run.job, s => { run.step = s; this.changed(id); }).then(c => {
+    makeCopy(p.path, 'office-' + id.slice(0, 8), run.job, s => { run.step = s; this.changed(id); }, from?.ref).then(c => {
+      if (c.stale) this.chats.get(id).messages.push({ who: 'note', text: `Could not reach GitHub, so it starts from ${branch} as it was at your last fetch.`, t: Date.now() });
       this.chats.get(id).copy = { ...c, from: p.path }; a.cwd = c.dir; a.branch = c.branch; run.job = null; go(c.dir, this.chats.get(id).copy);
     }).catch(e => {
       clearTimeout(run.timer); this.running.delete(id); const chat = this.chats.get(id);
@@ -112,6 +119,19 @@ export class Chats {
     r.timer ??= setTimeout(() => { r.timer = null; if (this.running.get(id) === r) this.onChange(id, this.view(id)); }, 120);
   }
 
+  // Lets this one session go on under the account that is signed in now. You confirm it in the office, by name.
+  async allow(id, account) {
+    const c = this.chats.get(id), now = await this.account(); if (!c) throw new ChatError('There is no chat with that agent.');
+    if (!now) throw new ChatError('Could not tell which account is signed in. Sign in first.');
+    if (now !== account) throw new ChatError('The signed-in account has changed. Check it and confirm again.');
+    c.account = now; this.save();
+  }
+  async resume(id, account) {
+    const c = this.chats.get(id), kind = c?.messages.at(-1)?.kind; if (!kind || !c.retry) throw new ChatError('There is nothing to continue. Send a message instead.');
+    if (kind === 'account') await this.allow(id, account);
+    return this.send(id, 'Continue', c.retry.mode, { prompt: kind === 'limit' ? CONTINUE : c.retry.prompt });
+  }
+
   async send(id, text, mode, { prompt } = {}) {
     const a = this.collector.agents.get(id);
     if (!a || a.kind !== 'session' || !UUID.test(id)) throw new ChatError('Only main Claude Code sessions can be messaged.');
@@ -120,15 +140,15 @@ export class Chats {
     if (this.running.has(id)) throw new ChatError('It is still answering your last message.');
     this.checkRoom();
     const run = { partial: '', step: 'Thinking', stderr: '', stopped: false }; this.running.set(id, run); // reserve before awaiting
-    let target, fork;
+    let target, fork, other;
     try {
       if (!a.cwd || !fs.existsSync(a.cwd)) throw new ChatError(`Its folder no longer exists: ${a.cwd || 'unknown'}`);
       const live = await this.collector.readLive(), chat = this.chats.get(id) ?? { messages: [], forks: [] };
-      target = chat.forks.at(-1) ?? id; fork = live.has(target);
+      other = chat.account && chat.account === await this.account(); target = chat.forks.at(-1) ?? id; fork = live.has(target);
       if (mode === 'work' && live.has(id)) throw new ChatError('This session is open in a terminal. Give it work there, or close it first.');
-      this.chats.set(id, chat); chat.messages.push({ who: 'you', text: clean(text, 20000), t: Date.now(), mode, copy: fork || target !== id }); chat.unread = false; this.hide();
+      this.chats.set(id, chat); chat.messages.push({ who: 'you', text: clean(text, 20000), t: Date.now(), mode, copy: fork || target !== id }); chat.unread = false; chat.retry = { prompt: prompt ?? text, mode }; this.hide();
     } catch (e) { this.running.delete(id); throw e; }
-    this.launch(id, target, ['--resume', target, ...(fork ? ['--fork-session'] : []), ...modeArgs(mode, copyNote(this.chats.get(id).copy))], a.cwd, prompt ?? text, run);
+    this.launch(id, target, ['--resume', target, ...(fork ? ['--fork-session'] : []), ...(other ? ['--allow-account-switch'] : []), ...modeArgs(mode, copyNote(this.chats.get(id).copy))], a.cwd, prompt ?? text, run);
     return { done: run.done };
   }
 
@@ -145,11 +165,11 @@ export class Chats {
       if (text && !(result?.is_error)) chat.messages.push({ who: 'agent', text, t: Date.now() });
       if (blocked.length) chat.messages.push({ who: 'note', text: `Not allowed here: ${clean(blocked.join(', '))}`, t: Date.now() });
       if (run.stopped) chat.messages.push({ who: 'note', text: 'You stopped this reply.', t: Date.now() });
-      else if (err || result?.is_error || !result) chat.messages.push({ who: 'error', text: clean(err || result?.result || run.stderr || 'Claude stopped without a reply.', 600), t: Date.now() });
+      else if (err || result?.is_error || !result) { const why = clean(err || result?.result || run.stderr || 'Claude stopped without a reply.', 600), kind = failKind(why); chat.messages.push({ who: 'error', text: why, t: Date.now(), ...(kind ? { kind } : {}) }); }
       if (chat.messages.length > 200) chat.messages.splice(0, chat.messages.length - 200);
       if (chat.dept) { chat.unread = true; this.hide(); }
       this.save(); this.changed(id);
-      const last = chat.messages.at(-1); settle({ text: text && !result?.is_error ? text : '', stopped: run.stopped, error: last?.who === 'error' ? last.text : '' });
+      const last = chat.messages.at(-1); settle({ text: text && !result?.is_error ? text : '', stopped: run.stopped, error: last?.who === 'error' ? last.text : '', kind: last?.kind });
     };
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
     child.stdout.on('data', d => {

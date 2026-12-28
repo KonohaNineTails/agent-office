@@ -6,7 +6,7 @@ const DEPS = new Set(['node_modules', '.venv', 'venv']);
 // Resolves with stdout. `job.child` is the running command, so a Stop can end it.
 const sh = (job, cmd, ...args) => new Promise((ok, no) => {
   if (job.stopped) return no(new Error('Stopped'));
-  job.child = execFile(cmd, args, { maxBuffer: 16 << 20 }, (e, out, err) => { job.child = null; e ? no(new Error(job.stopped ? 'Stopped' : (err || e.message).trim().slice(-500))) : ok(out); });
+  job.child = execFile(cmd, args, { maxBuffer: 16 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (e, out, err) => { job.child = null; e ? no(new Error(job.stopped ? 'Stopped' : (err || e.message).trim().slice(-500))) : ok(out); });
 });
 
 export async function findDeps(root, depth = 3, rel = '') {
@@ -35,7 +35,7 @@ export async function blockEnv(root, dir, job = {}) {
   await fsp.writeFile(f, '');
 }
 
-export async function makeCopy(root, name, job = {}, step = () => {}) {
+export async function makeCopy(root, name, job = {}, step = () => {}, ref = 'HEAD') {
   const dir = path.join(root, '.claude', 'worktrees', name), branch = 'worktree-' + name; let made = false;
   try {
     step('Making its own copy of the project');
@@ -44,7 +44,10 @@ export async function makeCopy(root, name, job = {}, step = () => {}) {
       const ex = (await sh(job, 'git', '-C', root, 'rev-parse', '--path-format=absolute', '--git-path', 'info/exclude')).trim();
       await fsp.mkdir(path.dirname(ex), { recursive: true }); await fsp.appendFile(ex, '\n.claude/worktrees/\n');
     });
-    made = true; await sh(job, 'git', '-C', root, 'worktree', 'add', '-q', '-b', branch, dir, 'HEAD');
+    const remote = /^refs\/remotes\/origin\/(.+)$/.exec(ref)?.[1]; let stale = false;
+    if (remote) { step(`Getting the latest ${remote}`); await sh(job, 'git', '-c', 'core.sshCommand=ssh -o BatchMode=yes -o ConnectTimeout=15', '-C', root, 'fetch', '-q', 'origin', `+refs/heads/${remote}:${ref}`).catch(e => { if (job.stopped) throw e; stale = true; }); step('Making its own copy of the project'); }
+    // --no-track: otherwise a later push from the copy could aim at the branch it started from
+    made = true; await sh(job, 'git', '-C', root, 'worktree', 'add', '-q', '--no-track', '-b', branch, dir, ref);
     await blockEnv(root, dir, job);
     const cloned = [], skipped = [];
     for (const d of await findDeps(root)) {
@@ -55,7 +58,7 @@ export async function makeCopy(root, name, job = {}, step = () => {}) {
       try { await sh(job, '/bin/cp', '-cRp', from, to); if (!d.endsWith('node_modules')) await retargetVenv(from, to); cloned.push(d); }
       catch (e) { if (job.stopped) throw e; skipped.push(d); await fsp.rm(to, { recursive: true, force: true }); }
     }
-    return { dir, branch, cloned, skipped };
+    return { dir, branch, cloned, skipped, stale };
   } catch (e) {
     // Nothing has worked in the copy yet, so it is safe to take away again.
     if (made) { const q = {}; await sh(q, 'git', '-C', root, 'worktree', 'remove', '--force', dir).catch(() => {}); await sh(q, 'git', '-C', root, 'branch', '-D', branch).catch(() => {}); }
