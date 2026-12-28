@@ -2,7 +2,7 @@
 --working:#1f8a5b;--needs:#c2410c;--idle:#2563a8;--done:#7b8788;
 --coding:#2b7a78;--review:#b07d12;--research:#7a4b8c;--ops:#b0492f;font-family:"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;font-size:14px;color:var(--ink)}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100vh;overflow:hidden;background:#b9cbc8}
+body{margin:0;height:100vh;overflow:hidden;background:#3b4668}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}#view:active{cursor:grabbing}
 button,select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:7px 11px;cursor:pointer}
 button:hover{border-color:var(--accent)}button.main{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -46,7 +46,7 @@ a{color:var(--accent)}.pr{white-space:nowrap}.tag{font-size:12px;color:var(--sof
 #report{border:0;border-radius:11px;background:var(--paper);color:inherit;width:min(920px,94vw);height:86vh;padding:24px 28px}#report::backdrop{background:#1c2b2d80}
 #report header{display:flex;justify-content:space-between;align-items:start}#report h1{margin:0;font-size:23px}#report .job{display:grid;grid-template-columns:58px 1fr 190px;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
 #report .job>*{min-width:0}#report .job button{border:0;padding:0;background:none;font-weight:650;text-align:left}#report .job button:hover{text-decoration:underline}#report p{margin:3px 0 0;line-height:1.45;overflow-wrap:anywhere}
-#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px;background:#b9cbc8;z-index:9}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px;background:#3b4668;color:#ffe9cc;z-index:9}
 @media(max-width:900px){#roster,#help{display:none}#counts span{display:none}#report .job{grid-template-columns:1fr}}
 @media(max-width:560px){#top{flex-wrap:wrap}#panel{top:auto;height:58vh}}
 .tbl{overflow:auto;margin:0 0 8px}.tbl table{border-collapse:collapse;font-size:12.5px;line-height:1.4}.tbl th,.tbl td{text-align:left;vertical-align:top;padding:4px 12px 4px 0;border-bottom:1px solid var(--line);min-width:56px}
