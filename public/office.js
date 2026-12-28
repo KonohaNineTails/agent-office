@@ -184,7 +184,8 @@ const HAIRDO = {
   long: merge([cap(-.35), xf(sph(.26), 0, -.16, -.12, 0, 0, 0, 1, 1.35, .75)]),
   tails: merge([cap(-.35), xf(sph(.11), -.36, .02, -.06, 0, 0, .3, .85, 1.6, .85), xf(sph(.11), .36, .02, -.06, 0, 0, -.3, .85, 1.6, .85)]),
   curls: merge([[0, .3, -.02], [-.17, .25, .05], [.17, .25, .05], [-.27, .1, -.05], [.27, .1, -.05], [0, .22, -.2], [-.17, .1, -.22], [.17, .1, -.22], [0, -.02, -.27], [0, .27, .13]].map(p => xf(sph(.135, 12, 9), ...p))),
-  ninja: merge([cap(-.36, .5), xf(sph(.13), -.13, .17, .19, 0, 0, .5, 1.5, .6, .7), xf(sph(.09), .17, .15, .2, 0, 0, -.5, 1.2, .6, .7), xf(sph(.1), 0, .36, -.08), xf(sph(.085), 0, .5, -.14, -.5, 0, 0, .8, 1.5, .8)]) };
+  storm: merge([cap(-.38, .5), ...[[-.2, .16, -.02, .1, .34, -1.25, .5], [-.06, .26, -.02, .11, .4, -1.15, .3], [.1, .25, -.04, .11, .38, -1.2, -.1], [.22, .13, -.06, .1, .34, -1.45, -.35], [-.15, .02, -.15, .11, .36, -1.75, .35], [.04, .06, -.18, .13, .46, -1.7, .1], [.17, -.04, -.14, .1, .34, -1.95, -.2]].map(([x, y, z, w, len, a, b]) => xf(new THREE.ConeGeometry(w, len, 9).translate(0, len / 2 - .04, 0), x, y, z, a, 0, b)),
+    xf(sph(.12), -.1, .2, .19, 0, 0, .35, 1.7, .55, .65), xf(sph(.1), .12, .17, .21, 0, 0, -.55, 1.5, .5, .6), xf(sph(.06), .26, .03, .15, 0, 0, -1.2, 1.6, .6, .7)]) };
 const geo = {
   head: xf(sph(HR, 26, 18), 0, 0, 0, 0, 0, 0, 1, .94, .96), body: xf(new THREE.CapsuleGeometry(.155, .16, 5, 14), 0, 0, 0, 0, 0, 0, 1.08, 1, .92),
   arm: new THREE.CapsuleGeometry(.055, .15, 4, 10).translate(0, -.1, 0), hand: sph(.062, 12, 9).translate(0, -.225, 0), leg: new THREE.CapsuleGeometry(.07, .12, 4, 10).translate(0, -.12, 0), shoe: xf(sph(.085, 12, 9), 0, -.265, .03, 0, 0, 0, .95, .65, 1.35),
@@ -192,36 +193,39 @@ const geo = {
   whites: merge([-1, 1].map(s => xf(sph(.055, 14, 10), s * .11, -.02, .258, 0, s * .35, 0, 1, 1.25, .45))), iris: merge([-1, 1].map(s => xf(sph(.034, 12, 9), s * .106, -.024, .278, 0, s * .3, 0, .95, 1.3, .4))), pupil: merge([-1, 1].map(s => xf(sph(.016, 8, 6), s * .105, -.024, .29, 0, 0, 0, 1, 1.4, .5))),
   smile: xf(new THREE.TorusGeometry(.05, .009, 6, 14, Math.PI), 0, -.105, .268, .25, 0, Math.PI), blush: merge([-1, 1].map(s => xf(sph(.04, 10, 8), s * .175, -.1, .222, 0, s * .6, 0, 1.1, .65, .3))),
   brows: merge([-1, 1].map(s => xf(new THREE.BoxGeometry(.085, .018, .02), s * .11, .072, .276, 0, s * .35, s * -.14))),
-  tie: xf(new THREE.TorusGeometry(.075, .024, 8, 18), 0, .42, -.1, Math.PI / 2 - .4), sash: xf(new THREE.TorusGeometry(.172, .026, 8, 26), 0, 0, 0, Math.PI / 2, .55, 0, 1.05, .95, 1),
+  coat: new THREE.CylinderGeometry(.165, .255, .3, 24, 1, true).translate(0, -.15, 0), hem: xf(new THREE.TorusGeometry(.255, .012, 6, 30), 0, -.3, 0, Math.PI / 2), seam: merge([xf(new THREE.BoxGeometry(.018, .22, .02), 0, .03, .148), ...[-1, 1].map(s => xf(new THREE.BoxGeometry(.02, .016, .02), s * .05, .06, .146))]),
+  bolt: merge([xf(new THREE.BoxGeometry(.035, .085, .02), -.262, .16, .165, 0, -.95, .5), xf(new THREE.BoxGeometry(.035, .085, .02), -.268, .1, .17, 0, -.95, .5)]), cuff: xf(new THREE.TorusGeometry(.058, .012, 6, 16), 0, -.18, 0, Math.PI / 2),
   tail: xf(new THREE.BoxGeometry(.1, .5, .025), 0, -.25, 0),
   glasses: merge([...[-1, 1].map(s => xf(new THREE.TorusGeometry(.068, .011, 6, 18), s * .11, -.02, .295, 0, s * .3, 0)), xf(new THREE.BoxGeometry(.05, .012, .012), 0, -.01, .312)]),
   phones: merge([xf(new THREE.TorusGeometry(HR + .045, .02, 8, 24, Math.PI), 0, 0, -.02), ...[-1, 1].map(s => xf(new THREE.CylinderGeometry(.085, .085, .06, 16), s * .325, -.01, -.02, 0, 0, Math.PI / 2))]),
   beanie: merge([xf(sph(HR + .045, 22, 10, 0, Math.PI * 2, 0, Math.PI * .42), 0, .03, -.02, -.2), xf(new THREE.TorusGeometry(HR + .012, .038, 8, 26), 0, .125, -.02, Math.PI / 2 - .2), xf(sph(.06, 10, 8), 0, .4, -.1)]),
   scarf: merge([xf(new THREE.TorusGeometry(.15, .048, 8, 20), 0, 0, 0, Math.PI / 2), xf(new THREE.BoxGeometry(.075, .17, .035), .08, -.09, .145, 0, 0, .1)]),
-  ring: new THREE.RingGeometry(.36, .45, 32), hit: new THREE.BoxGeometry(.9, 1.6, .9) };
+  puff: sph(1, 12, 9), ring: new THREE.RingGeometry(.36, .45, 32), hit: new THREE.BoxGeometry(.9, 1.6, .9) };
 const RING = { working: '#3ecf8e', needs: '#ff6a2b', idle: '#5aa9ff', done: '#b9aa98', you: '#ffd24a' };
 const ringMat = Object.fromEntries(Object.entries(RING).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c })]));
+const trimMat = new THREE.MeshBasicMaterial({ color: '#5ff0ff' }); // glowing trim
 const hitMat = new THREE.MeshBasicMaterial({ visible: false }), shineMat = new THREE.MeshBasicMaterial({ color: '#fff' });
 const SKIN = ['#ffd9b8', '#eab88a', '#b97a4e', '#8a5635', '#f6caa0'], HAIR = ['#33262a', '#6b4128', '#b8702f', '#e3b54f', '#4a4e63', '#a8432f', '#d97b93', '#5b8a8f'], PANTS = ['#4a5a78', '#6b5546', '#4d6455', '#75657f'], EXTRA = [null, 'glasses', 'phones', 'beanie', 'scarf', null];
 class Person {
   constructor(id, shirt, size = 1) {
     const h = hash(id), hero = id === 'you', g = this.g = new THREE.Group(); g.rotation.order = 'YXZ';
     const add = (k, m, x = 0, y = 0, z = 0, p = g, line) => { const gm = typeof k === 'string' ? geo[k] : k, o = new THREE.Mesh(gm, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); if (line) { const l = new THREE.Mesh(gm, ink); o.add(l); } return o; };
-    const cloth = mat(hero ? '#2f9488' : shirt), trousers = mat(hero ? '#3a3350' : PANTS[h % 4]), skin = mat(hero ? '#e2ad80' : SKIN[(h >>> 3) % 5]), hair = mat(hero ? '#5a3f8c' : HAIR[(h >>> 6) % 8]), dark = mat('#2b2433'), extra = hero ? null : EXTRA[(h >>> 13) % 6];
+    const cloth = mat(hero ? '#263a75' : shirt), trousers = mat(hero ? '#2a2c45' : PANTS[h % 4]), skin = mat(hero ? '#e2ad80' : SKIN[(h >>> 3) % 5]), hair = mat(hero ? '#b4cdf5' : HAIR[(h >>> 6) % 8]), dark = mat('#2b2433'), extra = hero ? null : EXTRA[(h >>> 13) % 6];
     add('body', cloth, 0, .6, 0, g, true); const head = this.head = new THREE.Group(); head.position.y = 1.08; g.add(head);
-    add('head', skin, 0, 0, 0, head, true); add(HAIRDO[hero ? 'ninja' : extra === 'beanie' ? ['bob', 'long', 'tails'][(h >>> 9) % 3] : ['short', 'bob', 'bun', 'long', 'tails', 'curls'][(h >>> 9) % 6]], hair, 0, 0, 0, head, true);
+    add('head', skin, 0, 0, 0, head, true); add(HAIRDO[hero ? 'storm' : extra === 'beanie' ? ['bob', 'long', 'tails'][(h >>> 9) % 3] : ['short', 'bob', 'bun', 'long', 'tails', 'curls'][(h >>> 9) % 6]], hair, 0, 0, 0, head, true);
     this.eyes = new THREE.Group(); head.add(this.eyes);
     if (hero) {
-      add('whites', shineMat, 0, 0, 0, this.eyes); add('iris', mat('#c9822b'), 0, 0, 0, this.eyes); add('pupil', dark, 0, 0, 0, this.eyes); add('brows', mat('#432e6b'), 0, 0, 0, head);
-      const red = mat('#d8434e'); add('tie', mat('#f0c04a'), 0, 0, 0, head); add('sash', mat('#f0c04a'), 0, .6, 0); add('scarf', red, 0, .77, 0, g, true);
-      this.tails = [-.06, .06].map(x => add('tail', red, x, .8, -.17, g, true)); // the ends of the scarf stream out behind
+      add('whites', shineMat, 0, 0, 0, this.eyes); add('iris', mat('#2fa9c9'), 0, 0, 0, this.eyes); add('pupil', dark, 0, 0, 0, this.eyes); add('brows', mat('#7f8aa6'), 0, 0, 0, head);
+      const pale = mat('#6fdcf5'); add('bolt', trimMat, 0, 0, 0, head); add('seam', trimMat, 0, .6, 0); add('scarf', pale, 0, .77, 0, g, true);
+      this.coat = add('coat', cloth, 0, .53, 0, g, true); add('hem', trimMat, 0, 0, 0, this.coat);
+      this.tails = [-.06, .06].map(x => add('tail', pale, x, .8, -.17, g, true)); // the ends of the scarf stream out behind
     } else {
       add('eyes', dark, 0, 0, 0, this.eyes); add('shine', shineMat, 0, 0, 0, this.eyes); add('blush', mat('#f2958a'), 0, 0, 0, head);
       const pop = mat(['#f6c453', '#e9785f', '#6fb7b0', '#f3ead8'][(h >>> 17) % 4]); if (extra === 'scarf') add('scarf', pop, 0, .77, 0, g, true); else if (extra) add(extra, extra === 'glasses' ? dark : pop, 0, 0, 0, head, extra !== 'glasses');
     }
     add('smile', dark, 0, 0, 0, head);
-    this.arms = [-.2, .2].map(x => { const a = add('arm', cloth, x, .74, 0, g, true); add('hand', skin, 0, 0, 0, a, true); return a; });
-    this.legs = [-.085, .085].map(x => { const l = add('leg', trousers, x, .33, 0, g, true); add('shoe', mat(hero ? '#d8434e' : '#3a2f33'), 0, 0, 0, l, true); return l; });
+    this.arms = [-.2, .2].map(x => { const a = add('arm', cloth, x, .74, 0, g, true); add('hand', skin, 0, 0, 0, a, true); if (hero) add('cuff', trimMat, 0, 0, 0, a); return a; });
+    this.legs = [-.085, .085].map(x => { const l = add('leg', trousers, x, .33, 0, g, true); add('shoe', mat(hero ? '#20243c' : '#3a2f33'), 0, 0, 0, l, true); return l; });
     this.ring = new THREE.Mesh(geo.ring, ringMat.done); this.ring.rotation.x = -Math.PI / 2; g.add(this.ring);
     this.hit = new THREE.Mesh(geo.hit, hitMat); this.hit.position.y = .8; this.hit.userData.id = id; g.add(this.hit);
     g.scale.setScalar(size); scene.add(g); this.phase = h % 100; this.path = []; this.face = 0; this.sit = 0; this.lean = 0; this.speed = 2.6;
@@ -252,6 +256,7 @@ class Person {
       else if (!moving && this.sit > .5) r = -.6;
       a.rotation.x += (r - a.rotation.x) * ease(14); a.rotation.z += (z - a.rotation.z) * ease(14);
     });
+    if (this.coat) { this.coat.rotation.x = this.lean * .45 + (moving ? .1 + Math.sin(p * 12) * .05 * live : 0); }
     this.tails?.forEach((l, i) => { l.rotation.x = .2 + (moving ? .55 : 0) + this.lean * .5 + Math.sin(p * (moving ? 11 : 1.7) + i) * (moving ? .14 : .04) * live; l.rotation.z = (i ? 1 : -1) * .13; });
     this.head.position.y = 1.08 + (moving ? 0 : Math.sin(p * 1.8) * .008 * live);
     this.head.rotation.x = -this.lean * .3 + (!moving && pose === 'working' ? .1 + Math.sin(p * 1.3) * .05 * live : 0);
@@ -627,7 +632,42 @@ const cat = new THREE.Group(); { const o = mat('#8d8a99'), w = mat('#f6eee2'), d
   add(merge([xf(sph(.24), 0, .17, 0, 0, 0, 0, 1.25, .75, .95), xf(sph(.15), .3, .15, .14, 0, 0, 0, 1, .85, 1), ...[-1, 1].map(s => xf(new THREE.ConeGeometry(.055, .11, 4), .3 + s * .08, .29, .11, 0, 0, s * -.2)), xf(new THREE.TorusGeometry(.27, .045, 8, 20, 2.6), 0, .07, .03, Math.PI / 2, 0, -.2)]), o, true);
   add(xf(sph(.06), .34, .11, .25, 0, 0, 0, 1, .7, 1), w); add(merge([xf(sph(.018, 8, 6), .355, .125, .308), ...[-1, 1].map(s => xf(new THREE.BoxGeometry(.05, .01, .01), .31 + s * .06, .18, .275, 0, 0, s * .2))]), d);
   cat.position.set(19.5, .06, 9.9); cat.rotation.y = -.5; cat.scale.setScalar(1.35); scene.add(cat); }
-const you = new Person('you', '#2f9488'); you.at(-9, 0); you.ring.material = ringMat.you; you.speed = 5; you.hit.visible = false;
+const you = new Person('you', '#263a75'); you.at(-9, 0); you.ring.material = ringMat.you; you.speed = 5; you.hit.visible = false;
+
+/* smoke-puff dash: double-tap Shift */
+const smoke = Array.from({ length: 44 }, () => { const m = new THREE.Mesh(geo.puff, mat('#e9eef7')); m.visible = false; scene.add(m); return { m, life: 0, v: new THREE.Vector3() }; }); let nextPuff = 0, lastShift = 0, vanish = null;
+function puff(x, z) {
+  for (let i = 0; i < 18; i++) { const s = smoke[nextPuff++ % smoke.length], a = i / 18 * Math.PI * 2, k = .6 + Math.random() * .9; s.m.position.set(x + Math.cos(a) * .15, .25 + Math.random() * .9, z + Math.sin(a) * .15); s.v.set(Math.cos(a) * k, .3 + Math.random() * .8, Math.sin(a) * k); s.size = .16 + Math.random() * .16; s.life = 1; s.m.visible = true; }
+}
+function dash() {
+  if (vanish) return; const dx = Math.sin(you.face), dz = Math.cos(you.face), free = (x, z) => !isSolid(x, z) && Math.abs(x) < 21.6 && Math.abs(z) < 14.6; let d = 0;
+  while (d < 4 && free(you.x + dx * (d + .1), you.z + dz * (d + .1))) d += .1; // never through a wall or a desk
+  if (d < .3) return; you.path = []; vanish = { x: you.x + dx * d, z: you.z + dz * d, t: .15 }; if (calm) return;
+  puff(you.x, you.z); you.g.visible = false;
+}
+function stepSmoke(dt) {
+  if (vanish && (vanish.t -= dt) <= 0) { you.at(vanish.x, vanish.z); if (!calm) puff(you.x, you.z); you.g.visible = true; vanish = null; }
+  for (const s of smoke) if (s.life > 0) { s.life -= dt * 1.7; s.m.visible = s.life > 0; s.m.position.addScaledVector(s.v, dt); s.v.multiplyScalar(1 - dt * 2.5); s.m.scale.setScalar(Math.max(.001, s.size * Math.sin(Math.max(0, s.life) ** .6 * Math.PI))); }
+}
+
+/* a baby dragon that follows you, and lands beside you when you stop */
+const pet = { g: new THREE.Group(), still: 0, land: 0, v: 0, wings: [] }; {
+  const skin = mat('#7fd6b4'), cream = mat('#fff3d6'), fluff = mat('#f4f7ff'), horn = mat('#f3b86a'), dark = mat('#2b2433'), add = (g, m, line, to = pet.g) => { const x = new THREE.Mesh(g, m); x.castShadow = true; if (line) x.add(new THREE.Mesh(g, ink)); to.add(x); return x; };
+  add(merge([xf(sph(.17), 0, .2, 0, .25, 0, 0, .95, 1, 1.1), xf(sph(.185), 0, .45, .13, 0, 0, 0, 1.08, .92, 1), xf(sph(.1), 0, .4, .27, 0, 0, 0, 1.15, .75, .9), ...[0, 1, 2, 3].map(i => xf(sph(.09 - i * .015), 0, .16 + i * i * .018, -.2 - i * .1)), ...[-1, 1].flatMap(s => [xf(sph(.055), s * .1, .05, .1, 0, 0, 0, 1, .8, 1.4), xf(sph(.06), s * .12, .05, -.08, 0, 0, 0, 1, .8, 1.4), xf(new THREE.ConeGeometry(.045, .15, 6), s * .2, .5, .06, 0, 0, s * -1.2)])]), skin, true);
+  add(xf(sph(.13), 0, .19, .075, .25, 0, 0, .85, 1, .8), cream); add(merge([-1, 1].map(s => xf(new THREE.ConeGeometry(.03, .12, 7), s * .08, .65, .07, -.3, 0, s * -.25))), horn, true);
+  add(merge([[0, .62, .03, .075], [0, .55, -.07, .08], [0, .44, -.1, .075], [0, .34, -.13, .07], [-.05, .23, -.5, .07], [.05, .23, -.5, .07], [0, .29, -.53, .075]].map(([x, y, z, w]) => xf(sph(w, 10, 8), x, y, z))), fluff, true);
+  add(merge([-1, 1].map(s => xf(sph(.042, 12, 9), s * .1, .48, .275, 0, s * .4, 0, .9, 1.25, .5))), dark); add(merge([-1, 1].map(s => xf(sph(.015, 8, 6), s * .1 + .012, .507, .298))), shineMat); add(merge([-1, 1].map(s => xf(sph(.03, 8, 6), s * .15, .41, .27, 0, s * .6, 0, 1.1, .6, .4))), mat('#f2958a'));
+  const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.quadraticCurveTo(.12, .2, .36, .2); shape.quadraticCurveTo(.31, .11, .33, .03); shape.quadraticCurveTo(.24, .06, .21, -.05); shape.quadraticCurveTo(.12, .01, 0, -.07);
+  for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * .1, .3, -.04); add(xf(new THREE.ExtrudeGeometry(shape, { depth: .02, bevelEnabled: false }), 0, 0, 0, 0, s < 0 ? Math.PI : 0, 0), horn, true, w); pet.g.add(w); pet.wings.push(w); }
+  pet.g.position.set(-10, 1.2, -.6); scene.add(pet.g);
+}
+function stepPet(dt, t) {
+  const g = pet.g, o = g.position, side = you.face - 2.3, tx = you.x + Math.sin(side) * 1.05, tz = you.z + Math.cos(side) * 1.05, dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 3.2), live = calm ? 0 : 1;
+  o.x += dx * k; o.z += dz * k; pet.still = d < .25 ? pet.still + dt : 0;
+  const down = pet.still > 1.2 && !isSolid(o.x, o.z) ? 1 : 0; pet.land += (down - pet.land) * (1 - Math.exp(-dt * 4)); const fly = 1 - pet.land;
+  o.y = .03 + fly * (1.05 + Math.sin(t * 2.6) * .09 * live); let a = ((d > .3 ? Math.atan2(dx, dz) : Math.atan2(you.x - o.x, you.z - o.z)) - g.rotation.y) % (Math.PI * 2); if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; g.rotation.y += a * (1 - Math.exp(-dt * 7));
+  g.rotation.x = Math.min(.35, d * .12) * fly; pet.wings.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.z = s * (fly * (.25 + Math.sin(t * 15) * .6 * live) - pet.land * .15); w.rotation.y = s * pet.land * .75; });
+}
 let overview = true, yaw = 0, pitch = .66, dist = 11, follow = null; const keys = new Set(), focus = new THREE.Vector3(0, 0, 0), cam = { yaw: 0, pitch: 1.02, dist: 50 };
 function setMap(v) { overview = v; $('#btn-map').textContent = v ? 'Walk around' : 'Overview'; } setMap(true);
 function walkTo(x, z) { you.path = route(you.x, you.z, x, z); follow = null; setMap(false); }
@@ -636,7 +676,7 @@ const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || $('#re
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; const k = e.key.toLowerCase();
   if (/^(w|a|s|d|arrow.*)$/.test(k) && !(k.startsWith('arrow') && e.target.closest?.('#panel,#roster'))) { keys.add(k); you.path = []; if (overview) setMap(false); e.preventDefault(); }
-  else if (k === 'shift') keys.add(k); else if (k === 'e' && near) select(near); else if (k === 'm') setMap(!overview); else if (k === 'r') openReport(); else if (k === 'n') { e.preventDefault(); openHire(); } else if (k === 'escape') select(null);
+  else if (k === 'shift') { if (!e.repeat) { const n = performance.now(); if (n - lastShift < 320 && !overview) { dash(); lastShift = 0; } else lastShift = n; } keys.add(k); } else if (k === 'e' && near) select(near); else if (k === 'm') setMap(!overview); else if (k === 'r') openReport(); else if (k === 'n') { e.preventDefault(); openHire(); } else if (k === 'escape') select(null);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const cv = $('#view'), ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let drag = null;
@@ -678,12 +718,12 @@ function frame(now) {
   const dt = Math.min(.05, (now - prev) / 1000), t = now / 1000; prev = now;
   const f = (keys.has('w') || keys.has('arrowup')) - (keys.has('s') || keys.has('arrowdown')), r = (keys.has('d') || keys.has('arrowright')) - (keys.has('a') || keys.has('arrowleft'));
   you.speed = keys.has('shift') ? 8 : 4.6; you.walking = false;
-  if (f || r) {
+  if ((f || r) && !vanish) {
     const n = Math.hypot(f, r), dx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) / n * you.speed * dt, dz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) / n * you.speed * dt;
     const stuck = isSolid(you.x, you.z); if (stuck || !isSolid(you.x + dx, you.z)) you.at(Math.min(21.6, Math.max(-21.6, you.x + dx)), you.z); if (stuck || !isSolid(you.x, you.z + dz)) you.at(you.x, Math.min(14.6, Math.max(-14.6, you.z + dz)));
     you.face = Math.atan2(dx, dz); you.walking = true;
   }
-  you.step(dt, t, 'you'); near = null; let nd = 2.3;
+  you.step(dt, t, 'you'); stepSmoke(dt); stepPet(dt, t); near = null; let nd = 2.3;
   for (const [id, p] of staff) { const a = byId(id); p.step(dt, t, group?.speaking.includes(id) ? 'speak' : inMeet(id) ? 'talk' : a?.status); const d = Math.hypot(p.x - you.x, p.z - you.z); if (d < nd) { nd = d; near = id; } }
   const pr = $('#prompt'), show = near && !overview && near !== selected && !inMeet(near); pr.hidden = !show; if (show && pr.dataset.id !== near) { pr.dataset.id = near; pr.replaceChildren(el('b', '', 'E'), 'Talk to ' + byId(near).title); }
   const k = calm ? 1 : 1 - Math.exp(-dt * 6);

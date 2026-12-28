@@ -2,6 +2,8 @@
 
 A 3D office you walk around to see what your Claude Code agents are doing and what they have done.
 
+Walk with **WASD**, hold **Shift** to run, and tap **Shift** twice for a smoke-puff dash. It stops at walls and desks.
+
     npm install
     npm start        # http://localhost:4600   (PORT=4601 npm start to change it)
 
