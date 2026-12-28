@@ -77,6 +77,11 @@ Write a JSON file to `~/.agent-office/agents/<name>.json` and update it as the a
 
 `dept`: coding, review, research, ops. `status`: working, needs, idle, done. Delete the file to remove the agent.
 
+## Sound
+
+Music, footsteps, the dash and the alerts are all made in the browser (`public/sound.js`): no recordings, and the music is composed as it plays.
+**Sound** has a volume for music and one for effects; **K** turns everything off or on. Browsers allow sound only after your first click or key press.
+
 ## Accounts and limits
 
 **Account** (or `/login` in any chat) shows who is signed in and opens Claude's own sign-in page in your browser. The office never sees a password.

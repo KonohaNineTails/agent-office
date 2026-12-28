@@ -11,7 +11,7 @@ import { branches, skills } from './project.mjs';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 4600;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
-const STATIC = { '/': ['public/index.html', 'text/html'], '/office.js': ['public/office.js', 'text/javascript'], '/style.css': ['public/style.css', 'text/css'],
+const STATIC = { '/': ['public/index.html', 'text/html'], '/office.js': ['public/office.js', 'text/javascript'], '/sound.js': ['public/sound.js', 'text/javascript'], '/style.css': ['public/style.css', 'text/css'],
   '/vendor/three.module.js': ['node_modules/three/build/three.module.js', 'text/javascript'], '/vendor/three.core.js': ['node_modules/three/build/three.core.js', 'text/javascript'] };
 
 const c = new Collector(), clients = new Set();

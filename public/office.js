@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Sound } from '/sound.js';
 
 /* ---------- small helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -11,6 +12,7 @@ const STATUS = { working: 'Working', needs: 'Needs you', idle: 'Finished, your t
 const DEPTS = {
   coding: { name: 'Engineering', color: '#2b7a78' }, review: { name: 'PR Review', color: '#c8921f' },
   research: { name: 'Research', color: '#7a4b8c' }, ops: { name: 'QA & Tickets', color: '#b0492f' } };
+const sound = new Sound(); // set up further down
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('office.' + k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem('office.' + k, JSON.stringify(v));
 
@@ -246,6 +248,7 @@ class Person {
     const dash = moving && this.speed > 6 ? 1 : 0; this.lean += (dash - this.lean) * ease(9); this.g.rotation.x = this.lean * .32; // sprinting
     const swing = moving ? Math.sin(p * Math.min(this.speed, 6) * 3.2) : 0, hop = moving ? Math.abs(swing) * .045 : pose === 'needs' ? Math.abs(Math.sin(p * 4)) * .06 : 0;
     this.g.position.y = .17 * this.sit + hop * live; this.ring.position.y = .06 - .17 * this.sit - hop * live; this.ring.visible = this.lean < .3;
+    if (this.tails && moving && Math.sign(swing) !== this.foot) { this.foot = Math.sign(swing); sound.play('step', this.speed > 6, !(this.x > 12 && this.z > 2)); } // rugs are softer than the lounge floor
     this.legs.forEach((l, i) => l.rotation.x = (i ? -1 : 1) * swing * .8 - 1.5 * this.sit);
     this.arms.forEach((a, i) => {
       const s = i ? 1 : -1; let r = s * swing * .7, z = s * .16;
@@ -661,7 +664,7 @@ function refresh() {
 const es = new EventSource('/api/events');
 es.onmessage = e => {
   const old = new Map(all.map(a => [a.id, a.status])); all = JSON.parse(e.data).agents; refresh();
-  if (!firstLoad) for (const a of all) { const o = old.get(a.id); if (o === a.status) continue; if (a.status === 'needs') toast(a, 'needs you'); else if (o === 'working' && inMeet(a.id)) continue; else if (o === 'working') toast(a, a.kind === 'subagent' ? 'handed in its work' : a.status === 'done' ? 'finished' : 'finished, your turn'); else if (!o && a.status === 'working') toast(a, 'started work'); }
+  if (!firstLoad) for (const a of all) { const o = old.get(a.id); if (o === a.status) continue; if (a.status === 'needs') { toast(a, 'needs you'); sound.play('needs'); } else if (o === 'working' && inMeet(a.id)) continue; else if (o === 'working') { if (a.kind !== 'subagent') sound.play('done'); toast(a, a.kind === 'subagent' ? 'handed in its work' : a.status === 'done' ? 'finished' : 'finished, your turn'); } else if (!o && a.status === 'working') toast(a, 'started work'); }
   firstLoad = false; $('#loading').hidden = true;
 };
 es.addEventListener('account', e => setAcct(JSON.parse(e.data)));
@@ -673,13 +676,37 @@ es.addEventListener('meeting', e => {
   if (was && !group) { const b = el('button', '', 'Meeting over.' + (was.messages.some(m => m.who === 'agent') ? ' Notes are saved in ~/.agent-office/meetings.' : '')); b.onclick = () => b.remove(); $('#toasts').append(b); setTimeout(() => b.remove(), 6000); }
   if (all.length) refresh(); else if (first && group) selected = 'group';
 });
+/* ---------- sound ---------- */
+let snd = { on: true, music: 50, fx: 60, ...load('sound', {}) };
+function setSound(v) {
+  snd = { ...snd, ...v }; save('sound', snd); for (const k of ['music', 'fx']) sound.setVol(k, snd.on ? (snd[k] / 100) ** 1.5 * 1.4 : 0);
+  $('#btn-sound').textContent = snd.on ? 'Sound' : 'Sound off'; if ($('#sound').open) drawSound();
+}
+function drawSound() {
+  const d = $('#sound'); if (!d.children.length) {
+    const h = el('h1', '', 'Sound'), on = el('button', 'onoff'), close = el('button', 'main', 'Close'); h.id = 'sound-t'; close.onclick = () => d.close(); on.onclick = () => setSound({ on: !snd.on });
+    const row = (k, t) => { const l = el('label', 'vol', t), i = el('input'), o = el('output'); i.type = 'range'; i.min = 0; i.max = 100; i.dataset.k = k; i.oninput = () => setSound({ [k]: +i.value, on: true }); if (k === 'fx') i.onchange = () => sound.play('click'); l.append(i, o); return l; };
+    d.append(h, row('music', 'Music'), row('fx', 'Effects'), el('p', 'chint', 'The music plays softer in the work rooms and in meetings, and stops while this tab is hidden. Alerts still sound.'), el('div', 'crow end', on, close));
+  }
+  for (const i of d.querySelectorAll('input')) { i.value = snd[i.dataset.k]; i.nextSibling.textContent = snd.on ? snd[i.dataset.k] + '%' : 'off'; } d.querySelector('.onoff').textContent = snd.on ? 'Turn all sound off' : 'Turn sound on';
+}
+function openSound() { drawSound(); $('#sound').showModal(); }
+// Browsers allow sound only after the first click or key press.
+const wake = () => { sound.start(); sound.ctx.resume(); }; addEventListener('pointerdown', wake, { once: true, capture: true }); addEventListener('keydown', wake, { once: true, capture: true });
+addEventListener('click', e => { if (e.target.closest?.('button,select,summary,.types label,.check')) sound.play('click'); else if (e.target.id === 'view') sound.play('tap'); }, true);
+const hush = () => sound.setAwake(!document.hidden); document.addEventListener('visibilitychange', hush); hush();
+setInterval(() => {
+  const lounge = you.x > 12 && you.z > 2, hall = Math.abs(you.z) < 2, talk = inRoom() && !$('#chat').hidden, d = Math.hypot(you.x - 21, you.z - 10.6);
+  sound.setPlace({ music: talk ? .3 : lounge ? 1 : overview || hall ? .8 : .45, tone: talk ? .25 : lounge || hall || overview ? 1 : .3, fire: overview ? 0 : Math.max(0, 1 - d / 9) }); sound.tick();
+}, 200);
+
 let listOn = load('list', true); // the staff list on the left; your choice is remembered
 function showList(v) { listOn = v; save('list', v); $('#roster').hidden = !v; const b = $('#btn-list'); b.textContent = v ? 'Hide list' : 'Show list'; b.setAttribute('aria-expanded', v); }
 $('#btn-meet').onclick = () => { select('group'); $('#chat textarea')?.focus({ preventScroll: true }); takeFloor(); };
 es.onerror = () => { if (firstLoad) $('#loading').textContent = 'Waiting for the office server. Run npm start in the agent-office folder.'; else if (!$('#off')) { const d = el('button', '', 'Lost the office server. Reconnecting…'); d.id = 'off'; $('#toasts').append(d); } };
 es.onopen = () => $('#off')?.remove();
 $('#window').onchange = e => { windowDays = +e.target.value; save('days', windowDays); refresh(); e.target.blur(); };
-$('#btn-report').onclick = openReport; $('#btn-new').onclick = openHire; $('#btn-acct').onclick = openAcct; $('#btn-list').onclick = () => showList(!listOn); showList(listOn); $('#btn-map').onclick = () => setMap(!overview);
+$('#btn-report').onclick = openReport; $('#btn-new').onclick = openHire; $('#btn-acct').onclick = openAcct; $('#btn-sound').onclick = openSound; setSound({}); $('#btn-list').onclick = () => showList(!listOn); showList(listOn); $('#btn-map').onclick = () => setMap(!overview);
 
 /* ---------- you: movement and camera ---------- */
 // a cat asleep by the fire
@@ -697,7 +724,7 @@ function puff(x, z) {
 function dash() {
   if (vanish) return; const dx = Math.sin(you.face), dz = Math.cos(you.face), free = (x, z) => !isSolid(x, z) && Math.abs(x) < 21.6 && Math.abs(z) < 14.6; let d = 0;
   while (d < 4 && free(you.x + dx * (d + .1), you.z + dz * (d + .1))) d += .1; // never through a wall or a desk
-  if (d < .3) return; you.path = []; vanish = { x: you.x + dx * d, z: you.z + dz * d, t: .15 }; if (calm) return;
+  if (d < .3) return; sound.play('dash'); you.path = []; vanish = { x: you.x + dx * d, z: you.z + dz * d, t: .15 }; if (calm) return;
   puff(you.x, you.z); you.g.visible = false;
 }
 function stepSmoke(dt) {
@@ -719,7 +746,7 @@ const pet = { g: new THREE.Group(), still: 0, land: 0, v: 0, wings: [] }; {
 function stepPet(dt, t) {
   const g = pet.g, o = g.position, side = you.face - 2.3, tx = you.x + Math.sin(side) * 1.05, tz = you.z + Math.cos(side) * 1.05, dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz), k = 1 - Math.exp(-dt * 3.2), live = calm ? 0 : 1;
   o.x += dx * k; o.z += dz * k; pet.still = d < .25 ? pet.still + dt : 0;
-  const down = pet.still > 1.2 && !isSolid(o.x, o.z) ? 1 : 0; pet.land += (down - pet.land) * (1 - Math.exp(-dt * 4)); const fly = 1 - pet.land;
+  const was = pet.down, down = pet.still > 1.2 && !isSolid(o.x, o.z) ? 1 : 0; pet.down = down; if (down && was === 0) sound.play('chirp'); pet.land += (down - pet.land) * (1 - Math.exp(-dt * 4)); const fly = 1 - pet.land;
   o.y = .03 + fly * (1.05 + Math.sin(t * 2.6) * .09 * live); let a = ((d > .3 ? Math.atan2(dx, dz) : Math.atan2(you.x - o.x, you.z - o.z)) - g.rotation.y) % (Math.PI * 2); if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; g.rotation.y += a * (1 - Math.exp(-dt * 7));
   g.rotation.x = Math.min(.35, d * .12) * fly; pet.wings.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.z = s * (fly * (.25 + Math.sin(t * 15) * .6 * live) - pet.land * .15); w.rotation.y = s * pet.land * .75; });
 }
@@ -729,11 +756,11 @@ function walkTo(x, z) { you.path = route(you.x, you.z, x, z); follow = null; set
 // In a meeting you stand at the near end of the table, facing it, so nobody is hidden.
 const FLOOR = [8, 12.1]; function takeFloor() { walkTo(...FLOOR); }
 function visit(id) { const s = staff.get(id)?.spot ?? deskOf.get(id); if (s) { walkTo(s.x + 1.1, s.z + .5); } }
-const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || $('#report').open || $('#hire').open || $('#account').open;
+const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || $('#report').open || $('#hire').open || $('#account').open || $('#sound').open;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; const k = e.key.toLowerCase();
   if (/^(w|a|s|d|arrow.*)$/.test(k) && !(k.startsWith('arrow') && e.target.closest?.('#panel,#roster'))) { keys.add(k); you.path = []; if (overview) setMap(false); e.preventDefault(); }
-  else if (k === 'shift') { if (!e.repeat) { const n = performance.now(); if (n - lastShift < 320 && !overview) { dash(); lastShift = 0; } else lastShift = n; } keys.add(k); } else if (k === 'e' && near) select(near); else if (k === 'm') setMap(!overview); else if (k === 'l') showList(!listOn); else if (k === 'r') openReport(); else if (k === 'n') { e.preventDefault(); openHire(); } else if (k === 'escape') select(null);
+  else if (k === 'shift') { if (!e.repeat) { const n = performance.now(); if (n - lastShift < 320 && !overview) { dash(); lastShift = 0; } else lastShift = n; } keys.add(k); } else if (k === 'e' && near) select(near); else if (k === 'm') setMap(!overview); else if (k === 'l') showList(!listOn); else if (k === 'k') setSound({ on: !snd.on }); else if (k === 'r') openReport(); else if (k === 'n') { e.preventDefault(); openHire(); } else if (k === 'escape') select(null);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const cv = $('#view'), ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let drag = null;

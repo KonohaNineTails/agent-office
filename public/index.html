@@ -19,6 +19,7 @@
     </select>
     <button id="btn-map" title="M">Overview</button>
     <button id="btn-meet" hidden></button>
+    <button id="btn-sound" title="K turns all sound off or on">Sound</button>
     <button id="btn-acct">Account</button>
     <button id="btn-new" class="main" title="N">New agent</button>
     <button id="btn-report" title="R">Work report</button>
@@ -29,9 +30,10 @@
 <aside id="panel" aria-label="Agent details" hidden><div id="pbody"></div><section id="chat" aria-label="Meeting chat" hidden></section></aside>
 <div id="prompt" hidden></div>
 <div id="toasts" role="status" aria-live="polite"></div>
-<div id="help"><b>WASD</b> walk <b>Shift</b> run <b>Shift Shift</b> dash <b>Drag</b> look <b>Scroll</b> zoom <b>E</b> talk <b>M</b> overview <b>L</b> list <b>R</b> report <b>N</b> new agent</div>
+<div id="help"><b>WASD</b> walk <b>Shift</b> run <b>Shift Shift</b> dash <b>Drag</b> look <b>Scroll</b> zoom <b>E</b> talk <b>M</b> overview <b>L</b> list <b>K</b> mute <b>R</b> report <b>N</b> new agent</div>
 <dialog id="report" aria-label="Work report"></dialog>
 <dialog id="hire" aria-labelledby="hire-t"></dialog>
+<dialog id="sound" aria-labelledby="sound-t"></dialog>
 <dialog id="account" aria-labelledby="acct-t"></dialog>
 <div id="loading">Opening the office…</div>
 <script type="module" src="/office.js"></script>
