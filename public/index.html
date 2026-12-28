@@ -12,7 +12,7 @@
 <div id="labels" aria-hidden="true"></div>
 
 <header id="top">
-  <div id="counts" role="status"></div>
+  <div class="left"><div id="counts" role="status"></div><button id="btn-list" title="L" aria-controls="roster">Hide list</button></div>
   <div class="tools">
     <select id="window" aria-label="How far back to show finished agents">
       <option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
@@ -29,7 +29,7 @@
 <aside id="panel" aria-label="Agent details" hidden><div id="pbody"></div><section id="chat" aria-label="Meeting chat" hidden></section></aside>
 <div id="prompt" hidden></div>
 <div id="toasts" role="status" aria-live="polite"></div>
-<div id="help"><b>WASD</b> walk <b>Shift</b> run <b>Shift Shift</b> dash <b>Drag</b> look <b>Scroll</b> zoom <b>E</b> talk <b>M</b> overview <b>R</b> report <b>N</b> new agent</div>
+<div id="help"><b>WASD</b> walk <b>Shift</b> run <b>Shift Shift</b> dash <b>Drag</b> look <b>Scroll</b> zoom <b>E</b> talk <b>M</b> overview <b>L</b> list <b>R</b> report <b>N</b> new agent</div>
 <dialog id="report" aria-label="Work report"></dialog>
 <dialog id="hire" aria-labelledby="hire-t"></dialog>
 <dialog id="account" aria-labelledby="acct-t"></dialog>

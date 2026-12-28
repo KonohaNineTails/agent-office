@@ -47,7 +47,8 @@ a{color:var(--accent)}.pr{white-space:nowrap}.tag{font-size:12px;color:var(--sof
 #report header{display:flex;justify-content:space-between;align-items:start}#report h1{margin:0;font-size:23px}#report .job{display:grid;grid-template-columns:58px 1fr 190px;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
 #report .job>*{min-width:0}#report .job button{border:0;padding:0;background:none;font-weight:650;text-align:left}#report .job button:hover{text-decoration:underline}#report p{margin:3px 0 0;line-height:1.45;overflow-wrap:anywhere}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-size:17px;background:#3b4668;color:#ffe9cc;z-index:9}
-@media(max-width:900px){#roster,#help{display:none}#counts span{display:none}#report .job{grid-template-columns:1fr}}
+#top .left{display:flex;gap:7px;align-items:stretch}#roster[hidden]{display:none}
+@media(max-width:900px){#roster,#help,#btn-list{display:none}#counts span{display:none}#report .job{grid-template-columns:1fr}}
 @media(max-width:560px){#top{flex-wrap:wrap}#panel{top:auto;height:58vh}}
 .tbl{overflow:auto;margin:0 0 8px}.tbl table{border-collapse:collapse;font-size:12.5px;line-height:1.4}.tbl th,.tbl td{text-align:left;vertical-align:top;padding:4px 12px 4px 0;border-bottom:1px solid var(--line);min-width:56px}
 #panel.meeting #pbody{flex:none;padding-bottom:14px}#panel.meeting .more,#panel.meeting .now{display:none}

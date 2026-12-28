@@ -673,11 +673,13 @@ es.addEventListener('meeting', e => {
   if (was && !group) { const b = el('button', '', 'Meeting over.' + (was.messages.some(m => m.who === 'agent') ? ' Notes are saved in ~/.agent-office/meetings.' : '')); b.onclick = () => b.remove(); $('#toasts').append(b); setTimeout(() => b.remove(), 6000); }
   if (all.length) refresh(); else if (first && group) selected = 'group';
 });
+let listOn = load('list', true); // the staff list on the left; your choice is remembered
+function showList(v) { listOn = v; save('list', v); $('#roster').hidden = !v; const b = $('#btn-list'); b.textContent = v ? 'Hide list' : 'Show list'; b.setAttribute('aria-expanded', v); }
 $('#btn-meet').onclick = () => { select('group'); $('#chat textarea')?.focus({ preventScroll: true }); takeFloor(); };
 es.onerror = () => { if (firstLoad) $('#loading').textContent = 'Waiting for the office server. Run npm start in the agent-office folder.'; else if (!$('#off')) { const d = el('button', '', 'Lost the office server. Reconnecting…'); d.id = 'off'; $('#toasts').append(d); } };
 es.onopen = () => $('#off')?.remove();
 $('#window').onchange = e => { windowDays = +e.target.value; save('days', windowDays); refresh(); e.target.blur(); };
-$('#btn-report').onclick = openReport; $('#btn-new').onclick = openHire; $('#btn-acct').onclick = openAcct; $('#btn-map').onclick = () => setMap(!overview);
+$('#btn-report').onclick = openReport; $('#btn-new').onclick = openHire; $('#btn-acct').onclick = openAcct; $('#btn-list').onclick = () => showList(!listOn); showList(listOn); $('#btn-map').onclick = () => setMap(!overview);
 
 /* ---------- you: movement and camera ---------- */
 // a cat asleep by the fire
@@ -731,7 +733,7 @@ const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || $('#re
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; const k = e.key.toLowerCase();
   if (/^(w|a|s|d|arrow.*)$/.test(k) && !(k.startsWith('arrow') && e.target.closest?.('#panel,#roster'))) { keys.add(k); you.path = []; if (overview) setMap(false); e.preventDefault(); }
-  else if (k === 'shift') { if (!e.repeat) { const n = performance.now(); if (n - lastShift < 320 && !overview) { dash(); lastShift = 0; } else lastShift = n; } keys.add(k); } else if (k === 'e' && near) select(near); else if (k === 'm') setMap(!overview); else if (k === 'r') openReport(); else if (k === 'n') { e.preventDefault(); openHire(); } else if (k === 'escape') select(null);
+  else if (k === 'shift') { if (!e.repeat) { const n = performance.now(); if (n - lastShift < 320 && !overview) { dash(); lastShift = 0; } else lastShift = n; } keys.add(k); } else if (k === 'e' && near) select(near); else if (k === 'm') setMap(!overview); else if (k === 'l') showList(!listOn); else if (k === 'r') openReport(); else if (k === 'n') { e.preventDefault(); openHire(); } else if (k === 'escape') select(null);
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 const cv = $('#view'), ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let drag = null;
@@ -784,7 +786,7 @@ function frame(now) {
   const pr = $('#prompt'), show = near && !overview && near !== selected && !inMeet(near); pr.hidden = !show; if (show && pr.dataset.id !== near) { pr.dataset.id = near; pr.replaceChildren(el('b', '', 'E'), 'Talk to ' + byId(near).title); }
   const k = calm ? 1 : 1 - Math.exp(-dt * 6);
   // keep the view centred in the part of the window the side panels leave free
-  const left = innerWidth > 900 ? 266 : 0, right = !$('#panel').hidden && innerWidth > 560 ? (selected === 'group' ? 484 : 424) : 0, want = (right - left) / 2;
+  const left = innerWidth > 900 && listOn ? 266 : 0, right = !$('#panel').hidden && innerWidth > 560 ? (selected === 'group' ? 484 : 424) : 0, want = (right - left) / 2;
   shift += (want - shift) * k; camera.setViewOffset(innerWidth, innerHeight, shift, 0, innerWidth, innerHeight);
   const aspect = Math.min(1, (innerWidth - left - right) / innerHeight / 1.62);
   const go = overview ? { x: 0, y: 0, z: .5, yaw: 0, pitch: 1.02, dist: 48 / aspect } : { x: you.x, y: .9, z: you.z, yaw, pitch, dist };
