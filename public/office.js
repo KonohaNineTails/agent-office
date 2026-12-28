@@ -439,7 +439,7 @@ async function drawPanel(force) {
   if (a.status === 'working' || a.status === 'needs') out.push(el('div', 'now ' + a.status, el('b', '', a.status === 'needs' ? 'Waiting on you: ' : 'Now: '), a.action));
   const acts = el('div', 'acts'), btn = (t, f, cls) => { const b = el('button', cls, t); b.onclick = () => f(b); acts.append(b); };
   const inMeeting = meetingId === a.id;
-  if (group?.members.includes(a.id)) { btn('Back to the meeting', () => { select('group'); walkTo(6.25, 9); }, 'main'); btn('Send back to desk', () => postMeeting('leave', { id: a.id })); }
+  if (group?.members.includes(a.id)) { btn('Back to the meeting', () => { select('group'); takeFloor(); }, 'main'); btn('Send back to desk', () => postMeeting('leave', { id: a.id })); }
   else if (a.kind === 'session' && inRoom() && !inMeeting) btn('Bring into this meeting', () => bring([a.id]), 'main');
   else if (staff.has(a.id)) btn(inMeeting ? 'End meeting' : a.kind === 'session' ? 'Call to meeting room to talk' : 'Call to meeting room', () => { if (inMeeting) { meetingId = null; refresh(); if (a.status === 'idle' && !a.open) postChat(a.id, 'done'); } else meet(a.id); }, inMeeting ? '' : 'main');
   if (inMeeting && a.kind === 'session') acts.append(picker('Add another agent…'));
@@ -465,7 +465,7 @@ async function drawPanel(force) {
 const chats = new Map(), drafts = new Map(); let showMore = false, chatMode = 'talk', chatFor = null, chatErr = '';
 const MODES = { talk: 'Just talk (no changes)', research: 'Read and search the web', work: 'Can do work' };
 function meet(id) {
-  const a = byId(id); meetingId = id; showMore = false; chatMode = 'talk'; refresh(); walkTo(6.25, 9);
+  const a = byId(id); meetingId = id; showMore = false; chatMode = 'talk'; refresh(); takeFloor();
   openChat(id).then(() => { const l = chats.get(id)?.messages.findLast(m => m.who === 'you'); if (a?.office && !a.open && l && meetingId === id) { chatMode = l.mode; drawChat(); } });
 }
 
@@ -525,7 +525,7 @@ async function postMeeting(what, data = {}) {
   const err = r?.ok ? '' : (await r?.json().catch(() => null))?.error ?? 'Could not reach the office server.'; if (err && what !== 'say') { const b = el('button', 'needs', err); b.onclick = () => b.remove(); $('#toasts').append(b); setTimeout(() => b.remove(), 6000); } return err;
 }
 // Adding someone to a one-to-one talk turns it into a group meeting with both.
-async function bring(ids) { const all = meetingId ? [meetingId, ...ids] : ids; if (await postMeeting('join', { ids: all })) return; meetingId = null; select('group'); $('#chat textarea')?.focus({ preventScroll: true }); if (!(you.x > 4 && you.x < 12 && you.z > 2)) walkTo(6.25, 9); }
+async function bring(ids) { const all = meetingId ? [meetingId, ...ids] : ids; if (await postMeeting('join', { ids: all })) return; meetingId = null; select('group'); $('#chat textarea')?.focus({ preventScroll: true }); if (!(you.x > 4 && you.x < 12 && you.z > 2)) takeFloor(); }
 function picker(text) {
   const s = el('select'), first = el('option', '', text); first.value = ''; s.append(first); s.setAttribute('aria-label', 'Add an agent to the meeting');
   const can = all.filter(a => a.kind === 'session' && !inMeet(a.id)).sort((a, b) => (a.status === 'done') - (b.status === 'done') || b.lastAt - a.lastAt), add = (name, l) => { if (!l.length) return; const g = el('optgroup', '', ...l.map(a => { const o = el('option', '', `${a.title.slice(0, 48)} (${a.project})`); o.value = a.id; return o; })); g.label = name; s.append(g); };
@@ -620,7 +620,7 @@ es.addEventListener('meeting', e => {
   if (was && !group) { const b = el('button', '', 'Meeting over.' + (was.messages.some(m => m.who === 'agent') ? ' Notes are saved in ~/.agent-office/meetings.' : '')); b.onclick = () => b.remove(); $('#toasts').append(b); setTimeout(() => b.remove(), 6000); }
   if (all.length) refresh(); else if (first && group) selected = 'group';
 });
-$('#btn-meet').onclick = () => { select('group'); $('#chat textarea')?.focus({ preventScroll: true }); walkTo(6.25, 9); };
+$('#btn-meet').onclick = () => { select('group'); $('#chat textarea')?.focus({ preventScroll: true }); takeFloor(); };
 es.onerror = () => { if (firstLoad) $('#loading').textContent = 'Waiting for the office server. Run npm start in the agent-office folder.'; else if (!$('#off')) { const d = el('button', '', 'Lost the office server. Reconnecting…'); d.id = 'off'; $('#toasts').append(d); } };
 es.onopen = () => $('#off')?.remove();
 $('#window').onchange = e => { windowDays = +e.target.value; save('days', windowDays); refresh(); e.target.blur(); };
@@ -671,6 +671,8 @@ function stepPet(dt, t) {
 let overview = true, yaw = 0, pitch = .66, dist = 11, follow = null; const keys = new Set(), focus = new THREE.Vector3(0, 0, 0), cam = { yaw: 0, pitch: 1.02, dist: 50 };
 function setMap(v) { overview = v; $('#btn-map').textContent = v ? 'Walk around' : 'Overview'; } setMap(true);
 function walkTo(x, z) { you.path = route(you.x, you.z, x, z); follow = null; setMap(false); }
+// In a meeting you stand at the near end of the table, facing it, so nobody is hidden.
+const FLOOR = [8, 12.1]; function takeFloor() { walkTo(...FLOOR); }
 function visit(id) { const s = staff.get(id)?.spot ?? deskOf.get(id); if (s) { walkTo(s.x + 1.1, s.z + .5); } }
 const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || $('#report').open || $('#hire').open;
 addEventListener('keydown', e => {
@@ -723,6 +725,7 @@ function frame(now) {
     const stuck = isSolid(you.x, you.z); if (stuck || !isSolid(you.x + dx, you.z)) you.at(Math.min(21.6, Math.max(-21.6, you.x + dx)), you.z); if (stuck || !isSolid(you.x, you.z + dz)) you.at(you.x, Math.min(14.6, Math.max(-14.6, you.z + dz)));
     you.face = Math.atan2(dx, dz); you.walking = true;
   }
+  if (inRoom() && !you.path.length && !you.walking && Math.hypot(you.x - FLOOR[0], you.z - FLOOR[1]) < .4) you.face = Math.PI;
   you.step(dt, t, 'you'); stepSmoke(dt); stepPet(dt, t); near = null; let nd = 2.3;
   for (const [id, p] of staff) { const a = byId(id); p.step(dt, t, group?.speaking.includes(id) ? 'speak' : inMeet(id) ? 'talk' : a?.status); const d = Math.hypot(p.x - you.x, p.z - you.z); if (d < nd) { nd = d; near = id; } }
   const pr = $('#prompt'), show = near && !overview && near !== selected && !inMeet(near); pr.hidden = !show; if (show && pr.dataset.id !== near) { pr.dataset.id = near; pr.replaceChildren(el('b', '', 'E'), 'Talk to ' + byId(near).title); }
