@@ -6,9 +6,10 @@ import { clean } from './collector.mjs';
 
 export class Account {
   constructor(onChange = () => {}, { bin = process.env.CLAUDE_BIN || 'claude', wait = 5 * 60e3 } = {}) { Object.assign(this, { onChange, bin, wait, now: null, child: null, error: '' }); }
-  view() { return { ...(this.now ?? { loggedIn: false, email: '', org: '', plan: '' }), known: !!this.now, signing: !!this.child, error: this.error }; }
+  view() { return { version: this.version ?? '', ...(this.now ?? { loggedIn: false, email: '', org: '', plan: '' }), known: !!this.now, signing: !!this.child, error: this.error }; }
   // Asks Claude itself every time, because you can also switch in a terminal.
   refresh() {
+    execFile(this.bin, ['--version'], { env: childEnv(), timeout: 15e3 }, (e, out) => { const v = /^[\d.]+/.exec(out ?? '')?.[0] ?? ''; if (v && v !== this.version) { this.version = v; this.onChange(this.view()); } });
     return this.asking ??= new Promise(done => execFile(this.bin, ['auth', 'status'], { env: childEnv(), timeout: 15e3 }, (e, out) => {
       this.asking = null; const was = JSON.stringify(this.now);
       try { const s = JSON.parse(out); this.now = { loggedIn: !!s.loggedIn, email: clean(s.email ?? '', 120), org: clean(s.orgName ?? '', 80), plan: clean(s.subscriptionType ?? '', 20) }; } catch { this.now = null; }

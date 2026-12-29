@@ -516,7 +516,7 @@ function drawAcct() {
   const d = $('#account'), h = el('h1', '', 'Claude account'), close = el('button', '', 'Close'), go = el('button', 'main', acct?.loggedIn ? 'Switch account' : 'Sign in'), stop = el('button', '', 'Cancel sign-in'); h.id = 'acct-t'; close.onclick = () => d.close(); go.onclick = () => { go.disabled = true; postAcct('login'); }; stop.onclick = () => postAcct('cancel');
   const err = el('p', 'cerr', acctErr || acct?.error || ''); err.setAttribute('role', 'alert');
   d.replaceChildren(h, el('p', '', !acct ? 'Checking…' : acct.loggedIn ? el('b', '', acctName()) : 'Nobody is signed in.', acct?.loggedIn && acct.plan ? ` (${acct.plan} plan)` : ''),
-    el('p', 'chint', acct?.signing ? 'Finish signing in on the Claude page in your browser. It starts with the account that browser is using, so switch there first if you want another one.' : 'Claude opens its own sign-in page in your browser. The office never sees your password. Your terminal uses the same account, so it changes there too.'), err, el('div', 'crow end', close, acct?.signing ? stop : go));
+    el('p', 'chint', acct?.signing ? 'Finish signing in on the Claude page in your browser. It starts with the account that browser is using, so switch there first if you want another one.' : 'Claude opens its own sign-in page in your browser. The office never sees your password. Your terminal uses the same account, so it changes there too.'), el('p', 'chint', acct?.version ? `Claude Code ${acct.version}. Updates are picked up with the next message.` : ''), err, el('div', 'crow end', close, acct?.signing ? stop : go));
 }
 // Buttons under an error that has a way on.
 function wayOn(m, act) {

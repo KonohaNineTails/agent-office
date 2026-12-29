@@ -7,8 +7,9 @@ if (process.platform !== 'darwin') { console.error('This only works on macOS.');
 ctl('bootout', `${domain}/${LABEL}`);
 if (process.argv[2] === 'off') { fs.rmSync(plist, { force: true }); console.log('The office is stopped and will no longer start at login.'); process.exit(0); }
 const x = s => s.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
-// launchd gives programs a bare PATH, so spell out where node, claude and gh live
-const PATH = [...new Set([path.dirname(process.execPath), path.join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])].join(':');
+// launchd gives programs a bare PATH, so spell out where node, claude and gh live.
+// ~/.local/bin comes first: that claude updates itself, while an npm copy next to node may be old.
+const PATH = [...new Set([path.join(home, '.local/bin'), path.dirname(process.execPath), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])].join(':');
 fs.mkdirSync(path.dirname(plist), { recursive: true });
 fs.writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
