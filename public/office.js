@@ -438,6 +438,8 @@ async function drawPanel(force) {
   const role = a.kind === 'subagent' ? `Helper${a.agentType ? ' (' + a.agentType + ')' : ''}` : a.kind === 'external' ? a.agentType || 'External agent' : 'Main session';
   out.push(x, el('h1', '', a.title), el('div', 'meta', el('span', 'state ' + a.status, STATUS[a.status]), `, ${role}, ${ago(a.lastAt)}`));
   out.push(el('div', 'meta', [a.project, a.branch && a.branch !== 'HEAD' ? a.branch : '', a.model.replace('claude-', '')].filter(Boolean).join('  /  ')));
+  const copyTo = async (b, text) => { const was = b.textContent; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Could not copy'; } setTimeout(() => b.textContent = was, 2000); };
+  if (a.kind === 'session') { const b = el('button', '', 'Copy ID'); b.onclick = () => copyTo(b, a.id); out.push(el('div', 'sid', el('span', 'meta', 'Session ID'), el('code', '', a.id), b)); }
   const par = a.parent && byId(a.parent); if (par) { const b = el('button', '', 'Works for: ' + par.title); b.style.marginTop = '8px'; b.onclick = () => { select(par.id); visit(par.id); }; out.push(b); }
   if (a.status === 'working' || a.status === 'needs') out.push(el('div', 'now ' + a.status, el('b', '', a.status === 'needs' ? 'Waiting on you: ' : 'Now: '), a.action));
   const acts = el('div', 'acts'), btn = (t, f, cls) => { const b = el('button', cls, t); b.onclick = () => f(b); acts.append(b); };
@@ -449,7 +451,7 @@ async function drawPanel(force) {
   if (a.status === 'working' && a.office) btn('Stop', () => postChat(a.id, 'stop'));
   if (a.status === 'idle' && !a.open && !inMeeting) btn('Mark as done', () => postChat(a.id, 'done'));
   if (inMeeting) btn(showMore ? 'Back to chat' : 'Show details', () => { showMore = !showMore; drawPanel(true); });
-  if (a.kind === 'session' && !a.open && a.status !== 'working') btn('Copy resume command', async b => { const q = s => `'${s.replace(/'/g, `'\\''`)}'`; try { await navigator.clipboard.writeText(`cd ${q(d.cwd)} && claude --resume ${a.id}`); b.textContent = 'Copied'; } catch { b.textContent = 'Could not copy'; } });
+  if (a.kind === 'session' && !a.open && a.status !== 'working') btn('Copy resume command', b => { const q = s => `'${s.replace(/'/g, `'\\''`)}'`; copyTo(b, `cd ${q(d.cwd)} && claude --resume ${a.id}`); });
   const sel = el('select'); sel.setAttribute('aria-label', 'Department'); for (const [k, v] of Object.entries(DEPTS)) { const o = el('option', '', v.name); o.value = k; sel.append(o); } sel.value = deptOf(a); sel.onchange = () => { moved[a.id] = sel.value; save('dept', moved); refresh(); }; acts.append(sel); out.push(acts); const headEnd = out.length;
   if (d.problem) sec('Problem', el('div', 'now needs', d.problem));
   if (d.report) { const m = md(d.report); m.classList.add('clip'); sec(a.status === 'working' ? 'Last thing it said' : 'Report', m); }
