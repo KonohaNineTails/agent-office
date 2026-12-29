@@ -10,13 +10,15 @@ import { branches } from './project.mjs';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const NOTE = 'The user is speaking to you from the meeting room of Agent Office, a small chat window. Answer in plain words and keep it short.';
+const BROWSER = " For anything in a browser, use the Claude in Chrome tools (load them with ToolSearch): they work in the user's own open browser, already signed in. Open your own tab and leave the user's tabs alone. Do not install Playwright, start another browser or use remote debugging for this, unless the user asks or the project's own tests need it. If the tools are missing or do not connect, say so and stop.";
 export const MODES = {
   // Only these built-in tools exist and no MCP servers load, so it cannot run commands, edit files or reach outside services.
   talk: ['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--append-system-prompt', NOTE + ' You can read files but not change anything or run commands here. If work is needed, say what you would do.'],
   // Adds the web. Auto mode checks each page it wants to open.
   research: ['--tools', 'Read,Grep,Glob,WebSearch,WebFetch', '--strict-mcp-config', '--permission-mode', 'auto', '--permission-prompts', 'none', '--append-system-prompt', NOTE + ' You can read files and use the web, but not change anything or run commands.'],
   // Same tools as a normal session. Auto mode still checks each step, and anything that would ask for permission is refused.
-  work: ['--permission-mode', 'auto', '--permission-prompts', 'none', '--append-system-prompt', NOTE],
+  // Background sessions only get the browser tools with --chrome.
+  work: ['--chrome', '--permission-mode', 'auto', '--permission-prompts', 'none', '--append-system-prompt', NOTE + BROWSER],
 };
 const STARTED = ' The user started you from the office and may be away. If you need a decision from them, stop and ask it in your last message. Finish with a short report of what you did and what is left.';
 export const TYPES = { coding: 'coding', review: 'review', research: 'research', ops: 'ops', meeting: 'research' }; // task type -> room

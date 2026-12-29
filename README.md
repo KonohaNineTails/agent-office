@@ -28,7 +28,7 @@ Rooms are guessed from what a session does. Change an agent's room in its panel.
 Open an agent, choose **Call to meeting room to talk**, and type. Enter sends, Shift+Enter adds a line.
 
 - **Just talk** (default): it can read files in its folder, but has no tools to run commands, edit files or reach other services.
-- **Can do work**: its normal tools, in auto mode. Anything that would stop to ask your permission is refused, because nobody is there to approve it.
+- **Can do work**: its normal tools, in auto mode, plus your open browser through the Claude in Chrome extension, so it can act on sites you are signed in to. Anything that would stop to ask your permission is refused, because nobody is there to approve it.
 - **Session closed:** your messages are added to that session, so you see them if you resume it in a terminal.
 - **Session still open in a terminal:** a copy answers, so the open one is undisturbed and does not see the chat. Copies can only talk while it is open.
 - Helpers (subagents) cannot be messaged. Talk to the session that started them.

@@ -29,6 +29,10 @@ test('closed session is resumed in place, and text goes through stdin', async ()
   assert.equal(a[a.indexOf('--tools') + 1], 'Read,Grep,Glob'); assert.ok(a.includes('--strict-mcp-config'));
   assert.equal(s.chats.view(ID).messages.at(-1).text, 'echo --dangerously hi');
 });
+test('only work agents get the browser', async () => {
+  const s = setup(); for (const m of ['talk', 'research', 'work']) { await s.chats.send(ID, 'x', m); await s.idle(); }
+  assert.deepEqual(s.args().map(a => a.includes('--chrome')), [false, false, true]); assert.match(s.args()[2].at(-1), /Claude in Chrome/);
+});
 test('open session is copied, the copy is reused and hidden, and survives a restart', async () => {
   const s = setup({ live: [ID] }); await s.chats.send(ID, 'a', 'talk'); await s.idle(); await s.chats.send(ID, 'b', 'talk'); await s.idle();
   const [x, y] = s.args(); assert.ok(x.includes('--fork-session')); assert.ok(!y.includes('--fork-session')); assert.equal(y[y.indexOf('--resume') + 1], FORK);

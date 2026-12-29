@@ -468,7 +468,7 @@ async function drawPanel(force) {
 }
 /* The chat lives outside the part of the panel that is redrawn, so typing is never interrupted. */
 const chats = new Map(), drafts = new Map(); let showMore = false, chatMode = 'talk', chatFor = null, chatErr = '';
-const MODES = { talk: 'Just talk (no changes)', research: 'Read and search the web', work: 'Can do work' };
+const MODES = { talk: 'Just talk (no changes)', research: 'Read and search the web', work: 'Can do work (and use your browser)' };
 function meet(id) {
   const a = byId(id); meetingId = id; showMore = false; chatMode = 'talk'; refresh(); takeFloor();
   openChat(id).then(() => { const l = chats.get(id)?.messages.findLast(m => m.who === 'you'); if (a?.office && !a.open && l && meetingId === id) { chatMode = l.mode; drawChat(); } });
