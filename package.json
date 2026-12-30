@@ -2,6 +2,7 @@
   "name": "agent-office",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "A 3D office you walk around to see what your AI agents are doing",
   "scripts": { "start": "node server.mjs", "autostart": "node autostart.mjs", "autostart:off": "node autostart.mjs off", "restart": "launchctl kickstart -k gui/$(id -u)/local.agent-office", "test": "node --test" },

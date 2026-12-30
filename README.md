@@ -123,3 +123,7 @@ Your terminal uses the same login, so it changes there too. Switching has to wai
 
 When an agent hits a usage limit, its chat offers **Switch account** and **Continue**. A session that began on another account goes on only after you
 confirm it, by name, because the whole conversation then goes through that account.
+
+## Licence
+
+MIT, see `LICENSE`.
