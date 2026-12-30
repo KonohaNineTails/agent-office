@@ -63,9 +63,9 @@ test('new agent refusals: untrusted folder, copy without git, bad options', asyn
 test('projects: finds neighbours, shows the repo name, and asks for trust once', async () => {
   const s = setup(), root = path.join(s.dir, 'dev'); s.dir2 = root;
   const repo = (n, url) => { fs.mkdirSync(path.join(root, n, '.git'), { recursive: true }); fs.writeFileSync(path.join(root, n, '.git', 'HEAD'), 'ref: refs/heads/dev\n'); fs.writeFileSync(path.join(root, n, '.git', 'config'), `[remote "origin"]\n\turl = ${url}\n`); };
-  repo('complianceai', 'git@github.com:org/anchor.git'); repo('other', 'https://github.com/org/other.git'); repo('personal/deep', 'x/deep');
-  fs.writeFileSync(path.join(s.dir, 'trust'), JSON.stringify({ projects: { [path.join(root, 'complianceai')]: { hasTrustDialogAccepted: true } } }));
-  const by = n => s.chats.projects().find(p => p.name === n); assert.equal(by('complianceai').repo, 'anchor'); assert.equal(by('other').repo, ''); assert.equal(by('other').branch, 'dev'); assert.ok(by('deep'));
+  repo('shop-api', 'git@github.com:org/storefront.git'); repo('other', 'https://github.com/org/other.git'); repo('personal/deep', 'x/deep');
+  fs.writeFileSync(path.join(s.dir, 'trust'), JSON.stringify({ projects: { [path.join(root, 'shop-api')]: { hasTrustDialogAccepted: true } } }));
+  const by = n => s.chats.projects().find(p => p.name === n); assert.equal(by('shop-api').repo, 'storefront'); assert.equal(by('other').repo, ''); assert.equal(by('other').branch, 'dev'); assert.ok(by('deep'));
   const o = { type: 'research', project: path.join(root, 'other'), text: 'x', mode: 'talk' }; await assert.rejects(s.chats.create(o), /trust/); await s.chats.create({ ...o, trust: true }); await s.idle(); assert.ok(by('other').trusted);
 });
 

@@ -4,9 +4,43 @@ A 3D office you walk around to see what your Claude Code agents are doing and wh
 
 Walk with **WASD**, hold **Shift** to run, and tap **Shift** twice for a smoke-puff dash. It stops at walls and desks.
 
-    npm install
-    npm start        # http://localhost:4600   (PORT=4601 npm start to change it)
+It runs on your own computer, under your own Claude login, and shows only your own agents.
 
+> **Before you start an agent:** one set to **Can do work** can change files, run commands and use sites you are signed in to in your browser,
+> without asking you first. Auto mode checks each step, but it can get things wrong. Begin with **Just talk**, use **Its own copy** for code changes,
+> and say clearly what it may change.
+
+## Set up for the first time
+You need:
+- **A Mac.** Windows and Linux are untested, and starting at login and copying installed packages are Mac only.
+- **Node.js 22** or newer (`node -v`).
+- **Claude Code**, up to date and signed in: run `claude update`, then `claude` once. The office was built and tested with 2.1.358.
+- **A project you have opened with Claude Code.** The project list and the agents come from your Claude Code history, so both start empty without one.
+
+Then:
+
+    git clone https://github.com/KonohaNineTails/agent-office.git
+    cd agent-office
+    npm install
+    npm start        # then open http://localhost:4600
+
+Optional:
+- **Pull request status:** install the GitHub CLI and run `gh auth login`.
+- **Browser work:** install the Claude in Chrome extension, sign in to it, and keep that browser open.
+
+Or open this folder in Claude Code and say "set up the office for me"; `CLAUDE.md` tells it how.
+
+### If something is wrong
+| You see | Try |
+|---|---|
+| No agents | Choose a longer period at the top. Sessions older than 30 days are not shown |
+| "Port 4600 is in use" | The office may already be running: open the address. Or use `PORT=4601 npm start` |
+| A blank page, or an error about WebGL | Run `npm install` again, or turn on hardware acceleration in the browser |
+| Agents fail to start | Run `claude` in a terminal: it must be signed in. Then `claude update` |
+| An agent says it has no browser | Choose **Can do work**, and check that the browser with the extension is open |
+
+## Everyday commands
+    npm start               # run it in this terminal
     npm run autostart       # start at login, and restart after a crash (macOS)
     npm run restart         # after changing server files; this stops agents started from the office
     npm run autostart:off   # stop it, and stop starting at login
@@ -52,7 +86,7 @@ When it finishes it waits at its desk ("your turn") until you reply or choose **
 
 - The project list has every folder you have used with Claude Code, plus git projects in the same parent folders.
   The first time you use a folder Claude Code has not been trusted in, you are asked to confirm.
-- Nicknames: put `{"complianceai": "Anchor"}` in `~/.agent-office/names.json` (folder name, then the name to show).
+- Nicknames: put `{"shop-api": "Storefront"}` in `~/.agent-office/names.json` (folder name, then the name to show).
 - **Its own copy** makes a git worktree in `<project>/.claude/worktrees/office-…` on its own branch, from your last commit,
   and clones `node_modules`, `.venv` and `venv` into it. The clones share disk space with the originals until something changes,
   and installing a package in a copy does not touch your main folder. Local `.env` files are left out on purpose, and an

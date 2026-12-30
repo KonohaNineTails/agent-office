@@ -28,8 +28,8 @@ test('status: working, needs, idle, done', () => {
 });
 test('departments', () => {
   assert.equal(department({ ...make(user('/codereview https://github.com/o/r/pull/9')), title: 'x' }), 'review');
-  assert.equal(department({ ...make(user('do')), title: 'Cargofl PR 15058' }), 'review');
-  assert.equal(department({ ...make(user('do')), title: 'Anchor PR 33 conflicts' }), 'coding');
+  assert.equal(department({ ...make(user('do')), title: 'Acme PR 15058' }), 'review');
+  assert.equal(department({ ...make(user('do')), title: 'Storefront PR 33 conflicts' }), 'coding');
   assert.equal(department({ kind: 'subagent', agentType: 'Explore', name: '', title: 'Map code' }), 'research');
 });
 test('injected messages are not treated as things you asked', () => {
